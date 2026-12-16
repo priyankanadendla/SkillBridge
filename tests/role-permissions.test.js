@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {hasPermission,requirePermission}=require('../src/services/rolePermissions');
+test('grants role-specific permissions',()=>{a.equal(hasPermission('admin','analytics:read'),true);a.equal(hasPermission('student','analytics:read'),false);});
+test('denies unknown roles and permissions',()=>a.equal(requirePermission('guest','application:update:any').allowed,false));
