@@ -337,6 +337,26 @@ app.get('/api/admin/analytics/monthly-trend',auth,adminOnly,(req,res)=>{
  res.json({trend,summary:summarizeTrend(trend)});
 });
 
+
+// Explainable career-planning endpoints.
+app.post('/api/student/career-roadmap',auth,requireStudent,(req,res)=>{
+ try{
+  const {buildCareerRoadmap}=require('./services/careerRoadmapPlanner');
+  res.json(buildCareerRoadmap(req.body.items||[],{hoursPerWeek:req.body.hoursPerWeek||6,startDate:req.body.startDate||new Date()}));
+ }catch(error){res.status(400).json({error:error.message});}
+});
+app.post('/api/student/interview-scorecard',auth,requireStudent,(req,res)=>{
+ try{
+  const {scoreInterviewScorecard}=require('./services/interviewScorecard');
+  res.json(scoreInterviewScorecard(req.body.scores||{},req.body.weights));
+ }catch(error){res.status(400).json({error:error.message});}
+});
+app.get('/api/student/portfolio/health',auth,requireStudent,(req,res)=>{
+ const {assessPortfolioHealth}=require('./services/portfolioHealth');
+ const projects=db.prepare('SELECT * FROM student_projects WHERE user_id=? ORDER BY created_at DESC').all(req.user.id);
+ res.json(assessPortfolioHealth(projects));
+});
+
 app.get('/api/admin/analytics', auth, adminOnly, (req, res) => {
   const { calculatePlacementStatistics } = require('./services/placementStatistics');
   const records = db.prepare(`SELECT a.id, a.user_id, a.opportunity_id, a.status, a.applied_at,

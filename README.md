@@ -134,3 +134,10 @@ Project URLs are validated as external HTTPS links. Portfolio and resume data ar
 ## Progress and placement analytics
 - \`GET /api/student/progress-report\` returns a private readiness, application, goal, learning and interview-practice summary for the signed-in student.
 - \`GET /api/admin/analytics/monthly-trend\` returns monthly application volume and selection trends for administrators.
+
+
+## Career intelligence endpoints
+- \`POST /api/student/career-roadmap\` builds a dependency-aware learning schedule.
+- \`POST /api/student/interview-scorecard\` calculates a weighted interview rubric result.
+- \`GET /api/student/portfolio/health\` evaluates portfolio project completeness.
+The career-center aggregate also returns role-specific skill gaps, portfolio health and resume keyword coverage.
