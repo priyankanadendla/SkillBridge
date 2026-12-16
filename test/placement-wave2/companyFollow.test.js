@@ -1,0 +1,1 @@
+const {test}=require('node:test'),a=require('node:assert/strict'),{update}=require('../src/services/placement-wave2/companyFollow');test('adds once',()=>a.deepEqual(update(['2'],'1'),['1','2']));test('removes id',()=>a.deepEqual(update(['1','2'],'1',false),['2']));test('requires id',()=>a.throws(()=>update([],'')));

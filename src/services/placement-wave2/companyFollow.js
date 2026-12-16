@@ -1,0 +1,1 @@
+function update(current=[],id,follow=true){id=String(id??'').trim();if(!id)throw Error('company id required');const s=new Set(current.map(String));follow?s.add(id):s.delete(id);return [...s].sort();}module.exports={update};
