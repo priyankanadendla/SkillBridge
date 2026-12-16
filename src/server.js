@@ -151,7 +151,6 @@ app.delete('/api/opportunities/:id', auth, adminOnly, (req,res) => {
   res.json({message:'Opportunity deleted.'});
 });
 
-
 function requireStudent(req,res,next) {
   if (req.user.role !== 'student') return res.status(403).json({error:'Student account required.'});
   next();
@@ -196,9 +195,18 @@ app.post('/api/applications', auth, (req,res) => {
   if (req.user.role !== 'student') return res.status(403).json({error:'Only student accounts can apply.'});
   if (!db.prepare('SELECT id FROM opportunities WHERE id=?').get(opportunityId)) return res.status(404).json({error:'Opportunity not found.'});
   try {
-    const info = db.prepare('INSERT INTO applications(user_id,opportunity_id,cover_note) VALUES(?,?,?)')
-      .run(req.user.id,opportunityId,String(req.body.coverNote || '').trim());
-    res.status(201).json(db.prepare(`SELECT a.*,o.title,o.company FROM applications a JOIN opportunities o ON o.id=a.opportunity_id WHERE a.id=?`).get(info.lastInsertRowid));
+    const createApplication = db.transaction(() => {
+      const info = db.prepare('INSERT INTO applications(user_id,opportunity_id,cover_note) VALUES(?,?,?)')
+        .run(req.user.id,opportunityId,String(req.body.coverNote || '').trim());
+      const { createInitialHistoryEntry } = require('./services/applicationStatusHistory');
+      const event = createInitialHistoryEntry(info.lastInsertRowid,req.user.id);
+      db.prepare(`INSERT INTO application_status_history
+        (application_id,previous_status,new_status,changed_by_id,note)
+        VALUES(@applicationId,@previousStatus,@newStatus,@changedById,@note)`).run(event);
+      return info.lastInsertRowid;
+    });
+    const applicationId = createApplication();
+    res.status(201).json(db.prepare(`SELECT a.*,o.title,o.company FROM applications a JOIN opportunities o ON o.id=a.opportunity_id WHERE a.id=?`).get(applicationId));
   } catch(e) {
     if (e.code === 'SQLITE_CONSTRAINT_UNIQUE') return res.status(409).json({error:'You have already applied for this opportunity.'});
     res.status(400).json({error:'Could not submit application.'});
@@ -249,11 +257,34 @@ app.get('/api/admin/applications', auth, adminOnly, (req,res) => {
     JOIN users u ON u.id=a.user_id JOIN opportunities o ON o.id=a.opportunity_id ORDER BY a.applied_at DESC`).all());
 });
 app.patch('/api/admin/applications/:id', auth, adminOnly, (req,res) => {
-  const allowed = ['Applied','Under Review','Shortlisted','Rejected','Selected'];
-  if (!allowed.includes(req.body.status)) return res.status(400).json({error:'Invalid application status.'});
-  const info = db.prepare('UPDATE applications SET status=? WHERE id=?').run(req.body.status,Number(req.params.id));
-  if (!info.changes) return res.status(404).json({error:'Application not found.'});
-  res.json({message:'Application status updated.'});
+  const { validateStatusTransition } = require('./services/applicationStatusHistory');
+  const applicationId = Number(req.params.id);
+  const existing = db.prepare('SELECT id,status FROM applications WHERE id=?').get(applicationId);
+  if (!existing) return res.status(404).json({error:'Application not found.'});
+  const transition = validateStatusTransition(existing.status,req.body.status);
+  if (!transition.valid) return res.status(400).json({error:transition.error});
+  if (!transition.changed) return res.json({message:'Application status is unchanged.',changed:false});
+  const updateStatus = db.transaction(() => {
+    db.prepare('UPDATE applications SET status=? WHERE id=?').run(transition.nextStatus,applicationId);
+    db.prepare(`INSERT INTO application_status_history
+      (application_id,previous_status,new_status,changed_by_id,note)
+      VALUES(?,?,?,?,?)`).run(applicationId,transition.previousStatus,transition.nextStatus,req.user.id,String(req.body.note || '').trim());
+  });
+  updateStatus();
+  res.json({message:'Application status updated.',changed:true});
+});
+app.get('/api/applications/:id/history', auth, (req,res) => {
+  const applicationId = Number(req.params.id);
+  const application = db.prepare('SELECT id,user_id FROM applications WHERE id=?').get(applicationId);
+  if (!application || (req.user.role !== 'admin' && application.user_id !== req.user.id)) {
+    return res.status(404).json({error:'Application not found.'});
+  }
+  const history = db.prepare(`SELECT h.id,h.previous_status,h.new_status,h.note,h.changed_at,
+    u.name AS changed_by_name
+    FROM application_status_history h
+    LEFT JOIN users u ON u.id=h.changed_by_id
+    WHERE h.application_id=? ORDER BY h.changed_at ASC,h.id ASC`).all(applicationId);
+  res.json(history);
 });
 app.get('/api/profile', auth, (req,res) => {
   const user = db.prepare('SELECT id,name,email,role,department,graduation_year,skills,created_at FROM users WHERE id=?').get(req.user.id);
