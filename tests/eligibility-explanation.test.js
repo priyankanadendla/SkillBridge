@@ -1,0 +1,4 @@
+const {test}=require('node:test'); const a=require('node:assert/strict'); const {explainEligibility}=require('../src/services/eligibilityExplanation');
+test('explains CGPA and skill gaps',()=>{const r=explainEligibility({cgpa:6,skills:[]},{minCgpa:7,requiredSkills:['Java']});a.equal(r.eligible,false);a.equal(r.reasons.length,2);});
+test('accepts matching student',()=>a.equal(explainEligibility({cgpa:8,skills:['Java']},{minCgpa:7,requiredSkills:['Java']}).eligible,true));
+test('flags inactive opportunity',()=>a.equal(explainEligibility({}, {active:false}).reasons[0].code,'OPPORTUNITY_INACTIVE'));
