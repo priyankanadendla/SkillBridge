@@ -1,0 +1,1 @@
+const rank={offer:1,interview:2,deadline:3,application_update:4,announcement:5};function sort(items=[]){return items.map((x,i)=>{if(!Object.hasOwn(rank,x.type))throw Error('unknown notification type');return {...x,priority:rank[x.type],_i:i};}).sort((a,b)=>a.priority-b.priority||a._i-b._i).map(({_i,...x})=>x);}module.exports={sort};
