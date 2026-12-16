@@ -156,9 +156,16 @@ app.post('/api/applications', auth, (req,res) => {
   if (req.user.role !== 'student') return res.status(403).json({error:'Only student accounts can apply.'});
   if (!db.prepare('SELECT id FROM opportunities WHERE id=?').get(opportunityId)) return res.status(404).json({error:'Opportunity not found.'});
   try {
-    const info = db.prepare('INSERT INTO applications(user_id,opportunity_id,cover_note) VALUES(?,?,?)')
-      .run(req.user.id,opportunityId,String(req.body.coverNote || '').trim());
-    res.status(201).json(db.prepare(`SELECT a.*,o.title,o.company FROM applications a JOIN opportunities o ON o.id=a.opportunity_id WHERE a.id=?`).get(info.lastInsertRowid));
+    const createApplication = db.transaction(() => {
+      const info = db.prepare('INSERT INTO applications(user_id,opportunity_id,cover_note) VALUES(?,?,?)')
+        .run(req.user.id,opportunityId,String(req.body.coverNote || '').trim());
+      db.prepare(`INSERT INTO application_status_history
+        (application_id,previous_status,new_status,changed_by_id,note)
+        VALUES(?,NULL,'Applied',?,'Application submitted')`).run(info.lastInsertRowid,req.user.id);
+      return info.lastInsertRowid;
+    });
+    const applicationId = createApplication();
+    res.status(201).json(db.prepare(`SELECT a.*,o.title,o.company FROM applications a JOIN opportunities o ON o.id=a.opportunity_id WHERE a.id=?`).get(applicationId));
   } catch(e) {
     if (e.code === 'SQLITE_CONSTRAINT_UNIQUE') return res.status(409).json({error:'You have already applied for this opportunity.'});
     res.status(400).json({error:'Could not submit application.'});
