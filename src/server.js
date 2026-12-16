@@ -169,6 +169,18 @@ app.get('/api/applications/mine', auth, (req,res) => {
     JOIN opportunities o ON o.id=a.opportunity_id WHERE a.user_id=? ORDER BY a.applied_at DESC`).all(req.user.id);
   res.json(rows);
 });
+
+app.get('/api/admin/analytics', auth, adminOnly, (req, res) => {
+  const { calculatePlacementStatistics } = require('./services/placementStatistics');
+  const records = db.prepare(`SELECT a.id, a.user_id, a.opportunity_id, a.status, a.applied_at,
+    o.title, o.company, o.type
+    FROM applications a
+    JOIN opportunities o ON o.id = a.opportunity_id
+    ORDER BY a.applied_at ASC`).all();
+  const opportunities = db.prepare('SELECT id FROM opportunities').all();
+  res.json(calculatePlacementStatistics(records, opportunities));
+});
+
 app.get('/api/admin/applications', auth, adminOnly, (req,res) => {
   res.json(db.prepare(`SELECT a.*,u.name AS student_name,u.email,o.title,o.company FROM applications a
     JOIN users u ON u.id=a.user_id JOIN opportunities o ON o.id=a.opportunity_id ORDER BY a.applied_at DESC`).all());
