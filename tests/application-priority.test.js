@@ -8,7 +8,7 @@ test("rejects invalid fit percentages and NaN deadlines", () => {
   assert.throws(() => scoreApplication({ matchPercent: 20, daysUntilDeadline: "soon" }), RangeError);
 });
 test("filters by priority without changing original items", () => {
-  const rows = [{ matchPercent: 90 }, { matchPercent: 10 }];
+  const rows = [{ matchPercent: 90, daysUntilDeadline: 1 }, { matchPercent: 10 }];
   assert.equal(rankApplications(rows, { priorities: ["high"] }).length, 1);
   assert.equal(rows.length, 2);
 });

@@ -1,10 +1,15 @@
-const ALIASES = Object.freeze({ js: "javascript", node: "node.js", nodejs: "node.js", postgres: "postgresql", py: "python", "react.js": "react", "c++": "cpp" });
+const ALIASES = Object.freeze({
+  js: "javascript", node: "node.js", nodejs: "node.js",
+  postgres: "postgresql", py: "python", "react.js": "react", "c++": "cpp"
+});
 function normalizeSkill(value) {
   const key = String(value ?? "").normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
   return ALIASES[key] || key;
 }
 function parseSkills(value) {
-  const values = Array.isArray(value) ? value : String(value ?? "").split(/[,;\n|]+/);
+  const values = Array.isArray(value)
+    ? value.flatMap(item => String(item ?? "").split(/[,;|]+/))
+    : String(value ?? "").split(/[,;|]+/);
   return [...new Set(values.map(normalizeSkill).filter(Boolean))].sort();
 }
 function compareSkills(required, provided) {
