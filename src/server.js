@@ -8,6 +8,7 @@ const db = require('./db');
 const { securityHeaders, getAllowedOrigins, createRateLimiter } = require('./middleware/security');
 const { parsePagination, paginate } = require('./utils/pagination');
 const { getAdminAnalytics } = require('./services/adminAnalytics');
+const { applicationsToCsv } = require('./services/applicationCsv');
 
 const app = express();
 const PORT = process.env.PORT || 4100;
@@ -193,6 +194,14 @@ app.get('/api/applications/mine', auth, (req,res) => {
 });
 app.get('/api/admin/analytics', auth, adminOnly, (req,res) => {
   res.json(getAdminAnalytics(db));
+});
+app.get('/api/admin/applications/export.csv', auth, adminOnly, (req,res) => {
+  const rows = db.prepare(`SELECT a.id,a.status,a.applied_at,a.cover_note,u.name AS student_name,u.email,o.title,o.company
+    FROM applications a JOIN users u ON u.id=a.user_id JOIN opportunities o ON o.id=a.opportunity_id
+    ORDER BY a.applied_at DESC`).all();
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="skillbridge-applications.csv"');
+  res.send(applicationsToCsv(rows));
 });
 app.get('/api/admin/applications', auth, adminOnly, (req,res) => {
   res.json(db.prepare(`SELECT a.*,u.name AS student_name,u.email,o.title,o.company FROM applications a
