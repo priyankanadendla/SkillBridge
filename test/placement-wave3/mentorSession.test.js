@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { build, completeAction } = require("../src/services/placement-wave3/mentorSession");
+const { build, completeAction } = require("../../src/services/placement-wave3/mentorSession");
 test("creates a normalized mentor session", () => {
   const session = build({ mentorId: "m1", studentId: "s1", heldAt: "2030-01-01", summary: "CV review" });
   assert.equal(session.completed, false);
