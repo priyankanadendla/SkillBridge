@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {normalizeEmail}=require('../src/services/emailNormalizer');
+test('normalizes email case and whitespace',()=>a.deepEqual(normalizeEmail('  USER@Example.COM '),{valid:true,email:'user@example.com'}));
+test('rejects malformed and oversized addresses',()=>{a.equal(normalizeEmail('not-an-email').valid,false);a.equal(normalizeEmail('a'.repeat(255)+'@x.com').valid,false);});
