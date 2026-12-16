@@ -9,6 +9,7 @@ const { securityHeaders, getAllowedOrigins, createRateLimiter } = require('./mid
 const { parsePagination, paginate } = require('./utils/pagination');
 const { getAdminAnalytics } = require('./services/adminAnalytics');
 const { applicationsToCsv } = require('./services/applicationCsv');
+const { recommendOpportunities } = require('./services/recommendations');
 
 const app = express();
 const PORT = process.env.PORT || 4100;
@@ -107,6 +108,16 @@ app.post('/api/auth/login', authLimiter, (req,res) => {
   const safeUser = {id:user.id,name:user.name,email:user.email,role:user.role,department:user.department,graduation_year:user.graduation_year,skills:user.skills};
   const token = jwt.sign({id:user.id,name:user.name,email:user.email,role:user.role},SECRET,{expiresIn:'7d'});
   res.json({token,user:safeUser});
+});
+
+app.get('/api/recommendations', auth, (req,res) => {
+  if (req.user.role !== 'student') return res.status(403).json({error:'Recommendations are available to student accounts.'});
+  const profile = db.prepare('SELECT skills FROM users WHERE id=?').get(req.user.id);
+  const applied = db.prepare('SELECT opportunity_id FROM applications WHERE user_id=?').all(req.user.id).map(row => row.opportunity_id);
+  const opportunities = db.prepare(`SELECT id,title,company,type,location,mode,description,skills,stipend,deadline
+    FROM opportunities WHERE deadline >= date('now') ORDER BY created_at DESC`).all()
+    .filter(item => !applied.includes(item.id));
+  res.json(recommendOpportunities(profile?.skills || '', opportunities, req.query.limit));
 });
 
 app.get('/api/opportunities', (req,res) => {
