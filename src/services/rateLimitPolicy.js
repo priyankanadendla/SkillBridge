@@ -1,0 +1,2 @@
+function createRateLimitPolicy({windowMs=15*60*1000,max=10,skipSuccessfulRequests=false}={}){const window=Number(windowMs),limit=Number(max);if(!Number.isSafeInteger(window)||window<1000)throw new RangeError('windowMs must be at least 1000 milliseconds.');if(!Number.isSafeInteger(limit)||limit<1||limit>10000)throw new RangeError('max must be between 1 and 10000.');return Object.freeze({windowMs:window,max:limit,skipSuccessfulRequests:Boolean(skipSuccessfulRequests),standardHeaders:true,legacyHeaders:false});}
+module.exports={createRateLimitPolicy};
