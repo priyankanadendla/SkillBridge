@@ -1,0 +1,2 @@
+function normalizePhone(value){const raw=String(value||'').trim();const cleaned=raw.replace(/[\s().-]/g,'');if(!/^\+?[1-9]\d{7,14}$/.test(cleaned))return {valid:false,phone:null};return {valid:true,phone:cleaned.startsWith('+')?cleaned:`+${cleaned}`};}
+module.exports={normalizePhone};
