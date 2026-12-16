@@ -1,0 +1,1 @@
+const {test}=require('node:test'),a=require('node:assert/strict'),{normalize}=require('../src/services/placement-wave3/applicationSource');test('accepts portal source',()=>a.equal(normalize('student_portal').source,'student_portal'));test('requires referral details',()=>a.throws(()=>normalize('referral')));test('rejects unknown source',()=>a.throws(()=>normalize('unknown')));

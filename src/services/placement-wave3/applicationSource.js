@@ -1,0 +1,1 @@
+const sources=['student_portal','campus_drive','referral','career_fair','admin_entry'];function normalize(source,details=''){if(!sources.includes(source))throw Error('unsupported application source');const note=String(details).trim();if(source==='referral'&&!note)throw Error('referral details required');return {source,details:note};}module.exports={normalize};
