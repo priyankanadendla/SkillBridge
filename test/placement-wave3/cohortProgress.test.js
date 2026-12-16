@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { summarize } = require("../src/services/placement-wave3/cohortProgress");
+const { summarize } = require("../../src/services/placement-wave3/cohortProgress");
 test("aggregates student and task progress", () => {
   const result = summarize([{ id: "s1", completedTasks: 2, totalTasks: 4 }, { id: "s2", completedTasks: 4, totalTasks: 4 }]);
   assert.equal(result.progressPercent, 75);
