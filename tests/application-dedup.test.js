@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {duplicateApplicationKey,findDuplicateApplication}=require('../src/services/applicationDedup');
+test('builds stable student-opportunity keys',()=>a.equal(duplicateApplicationKey('4','9'),'4:9'));
+test('finds duplicate applications by both IDs',()=>a.equal(findDuplicateApplication([{student_id:4,opportunity_id:9,id:12}],4,9).id,12));
