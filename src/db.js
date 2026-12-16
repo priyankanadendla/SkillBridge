@@ -73,4 +73,8 @@ CREATE INDEX IF NOT EXISTS idx_learning_tasks_user_status ON learning_tasks(user
 CREATE TABLE IF NOT EXISTS interview_practice_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,role TEXT NOT NULL,topic TEXT NOT NULL,duration_minutes INTEGER NOT NULL CHECK(duration_minutes BETWEEN 1 AND 240),clarity INTEGER NOT NULL CHECK(clarity BETWEEN 1 AND 5),relevance INTEGER NOT NULL CHECK(relevance BETWEEN 1 AND 5),structure INTEGER NOT NULL CHECK(structure BETWEEN 1 AND 5),confidence INTEGER NOT NULL CHECK(confidence BETWEEN 1 AND 5),score REAL NOT NULL,notes TEXT NOT NULL DEFAULT '',practiced_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE INDEX IF NOT EXISTS idx_interview_practice_user_date ON interview_practice_sessions(user_id,practiced_at DESC);
 
+CREATE TABLE IF NOT EXISTS student_projects (id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,title TEXT NOT NULL,description TEXT NOT NULL,technologies TEXT NOT NULL DEFAULT '[]',repository_url TEXT NOT NULL DEFAULT '',demo_url TEXT NOT NULL DEFAULT '',start_date TEXT,end_date TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS idx_student_projects_user ON student_projects(user_id,created_at DESC);
+CREATE TABLE IF NOT EXISTS student_resume_profiles (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,summary TEXT NOT NULL DEFAULT '',education TEXT NOT NULL DEFAULT '',experience TEXT NOT NULL DEFAULT '',skills TEXT NOT NULL DEFAULT '[]',links TEXT NOT NULL DEFAULT '[]',updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+
 module.exports = db;

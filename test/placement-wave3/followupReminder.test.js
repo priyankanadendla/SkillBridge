@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { buildReminder, isReminderDue, markReminder } = require("../src/services/placement-wave3/followupReminder");
+const { buildReminder, isReminderDue, markReminder } = require("../../src/services/placement-wave3/followupReminder");
 test("normalizes a reminder and supports multiple channels", () => {
   const item = buildReminder({ applicationId: " A1 ", dueAt: "2030-01-01", channel: "email" });
   assert.equal(item.applicationId, "A1");

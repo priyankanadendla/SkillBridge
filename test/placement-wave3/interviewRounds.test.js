@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { addRound, updateRound, summarizeRounds } = require("../src/services/placement-wave3/interviewRounds");
+const { addRound, updateRound, summarizeRounds } = require("../../src/services/placement-wave3/interviewRounds");
 test("adds and sorts valid interview rounds", () => {
   const rows = addRound([], { id: "2", type: "technical", date: "2030-02-01" });
   const sorted = addRound(rows, { id: "1", type: "screening", date: "2030-01-01" });

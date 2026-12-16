@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { evaluate } = require("../src/services/placement-wave2/eligibilityAudit");
+const { evaluate } = require("../../src/services/placement-wave2/eligibilityAudit");
 test("passes a profile that meets every supplied rule", () => {
   const result = evaluate({ cgpa: 8, branch: "IT", skills: ["Java"], backlogs: 0, graduationYear: 2027 },
     { minCgpa: 7, branches: ["IT"], skills: ["java"], maxBacklogs: 0, graduationYears: [2027] });

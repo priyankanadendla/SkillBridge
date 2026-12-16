@@ -118,3 +118,40 @@ The authenticated career center provides weighted readiness scoring, explainable
 | GET / POST | \`/api/student/interview-practice\` | List or record interview practice |
 
 Matching is a transparent heuristic, not a hiring prediction. Resume feedback is a checklist and does not guarantee ATS performance.
+
+
+## Portfolio and resume APIs
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET / POST | \`/api/student/portfolio\` and \`/api/student/portfolio/projects\` | List or create portfolio projects |
+| PUT / DELETE | \`/api/student/portfolio/projects/:id\` | Update or delete an owned project |
+| GET / PUT | \`/api/student/resume-profile\` | Read or update the private resume profile |
+| GET | \`/api/admin/analytics/funnel\` | Read aggregate application funnel metrics |
+
+Project URLs are validated as external HTTPS links. Portfolio and resume data are private to the authenticated student.
+
+
+## Progress and placement analytics
+- \`GET /api/student/progress-report\` returns a private readiness, application, goal, learning and interview-practice summary for the signed-in student.
+- \`GET /api/admin/analytics/monthly-trend\` returns monthly application volume and selection trends for administrators.
+
+
+## Career intelligence endpoints
+- \`POST /api/student/career-roadmap\` builds a dependency-aware learning schedule.
+- \`POST /api/student/interview-scorecard\` calculates a weighted interview rubric result.
+- \`GET /api/student/portfolio/health\` evaluates portfolio project completeness.
+The career-center aggregate also returns role-specific skill gaps, portfolio health and resume keyword coverage.
+
+
+## Placement planning and assessment APIs
+- \`POST /api/student/placement-scorecard\` evaluates a weighted placement-readiness rubric.
+- \`POST /api/admin/drive-capacity-plan\` allocates ranked candidates to available seats.
+- \`POST /api/admin/mentor-allocation\` distributes students across mentors while respecting capacity.
+The career center includes a progression stage and evidence gaps alongside its readiness score.
+
+
+## Additional placement decision support
+- \`POST /api/student/offer-decision\` evaluates offer details against student preferences.
+- \`GET /api/admin/analytics/company-performance\` summarizes company application outcomes.
+- \`GET /api/admin/analytics/cohort-summary\` summarizes student cohort readiness indicators.
+The career center also returns prioritized recommendations and a sanitized resume summary.

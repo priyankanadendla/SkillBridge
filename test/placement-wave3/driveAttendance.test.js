@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { evaluate, summarizeAttendance } = require("../src/services/placement-wave3/driveAttendance");
+const { evaluate, summarizeAttendance } = require("../../src/services/placement-wave3/driveAttendance");
 test("checks registration and required attendance", () => {
   const result = evaluate({ registered: true, attendedSessions: 2, requiredSessions: 2, totalSessions: 3 });
   assert.equal(result.eligible, true);

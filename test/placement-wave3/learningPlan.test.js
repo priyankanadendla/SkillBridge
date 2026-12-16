@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { createLearningPlan, updateTaskStatus, summarizeTasks } = require("../src/services/placement-wave3/learningPlan");
+const { createLearningPlan, updateTaskStatus, summarizeTasks } = require("../../src/services/placement-wave3/learningPlan");
 test("normalizes task data and calculates plan totals", () => {
   const plan = createLearningPlan({ studentId: " s1 ", goal: " Backend role ", items: [{ title: "Node", estimatedHours: 3 }] });
   assert.equal(plan.studentId, "s1");

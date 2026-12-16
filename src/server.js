@@ -228,7 +228,10 @@ app.get('/api/student/career-center',auth,requireStudent,(req,res)=>{
  const tasks=db.prepare('SELECT * FROM learning_tasks WHERE user_id=? ORDER BY due_date IS NULL,due_date ASC,id DESC').all(req.user.id);
  const sessions=db.prepare('SELECT id,role,topic,duration_minutes,score,practiced_at FROM interview_practice_sessions WHERE user_id=? ORDER BY practiced_at DESC LIMIT 20').all(req.user.id);
  const applicationCount=db.prepare('SELECT COUNT(*) AS total FROM applications WHERE user_id=?').get(req.user.id).total;
- res.json(buildCareerCenter({profile,opportunities,goals,tasks,sessions,activity:{applicationCount}}));
+ const projects=db.prepare('SELECT * FROM student_projects WHERE user_id=?').all(req.user.id);
+ const resumeRow=db.prepare('SELECT * FROM student_resume_profiles WHERE user_id=?').get(req.user.id);
+ const resume=resumeRow?{summary:resumeRow.summary,education:resumeRow.education,experience:resumeRow.experience,skills:JSON.parse(resumeRow.skills||'[]'),links:JSON.parse(resumeRow.links||'[]')} : {};
+ res.json(buildCareerCenter({profile,opportunities,goals,tasks,sessions,resume,projects,activity:{applicationCount,projectCount:projects.length,resumeComplete:Boolean(resume.summary&&resume.education&&resume.skills.length)}}));
 });
 app.get('/api/student/career-goals',auth,requireStudent,(req,res)=>res.json(db.prepare('SELECT * FROM career_goals WHERE user_id=? ORDER BY target_date ASC,id DESC').all(req.user.id)));
 app.post('/api/student/career-goals',auth,requireStudent,(req,res)=>{
@@ -260,6 +263,141 @@ app.post('/api/student/interview-practice',auth,requireStudent,(req,res)=>{
  catch(error){res.status(400).json({error:error.message});}
 });
 app.get('/api/student/interview-practice',auth,requireStudent,(req,res)=>res.json(db.prepare('SELECT id,role,topic,duration_minutes,clarity,relevance,structure,confidence,score,notes,practiced_at FROM interview_practice_sessions WHERE user_id=? ORDER BY practiced_at DESC LIMIT 50').all(req.user.id)));
+
+
+// Student portfolio project management and resume profile persistence.
+app.get('/api/student/portfolio',auth,requireStudent,(req,res)=>{
+ const rows=db.prepare('SELECT * FROM student_projects WHERE user_id=? ORDER BY created_at DESC,id DESC').all(req.user.id);
+ res.json(rows.map(row=>({...row,technologies:JSON.parse(row.technologies||'[]')})));
+});
+app.post('/api/student/portfolio/projects',auth,requireStudent,(req,res)=>{
+ try{
+  const {normalizeProject}=require('./services/portfolioProfile');
+  const project=normalizeProject(req.body);
+  const result=db.prepare('INSERT INTO student_projects(user_id,title,description,technologies,repository_url,demo_url,start_date,end_date) VALUES(?,?,?,?,?,?,?,?)')
+   .run(req.user.id,project.title,project.description,JSON.stringify(project.technologies),project.repositoryUrl,project.demoUrl,project.startDate,project.endDate);
+  const row=db.prepare('SELECT * FROM student_projects WHERE id=? AND user_id=?').get(result.lastInsertRowid,req.user.id);
+  res.status(201).json({...row,technologies:JSON.parse(row.technologies)});
+ }catch(error){res.status(400).json({error:error.message});}
+});
+app.put('/api/student/portfolio/projects/:id',auth,requireStudent,(req,res)=>{
+ const id=Number(req.params.id);
+ if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:'A valid project ID is required.'});
+ if(!db.prepare('SELECT id FROM student_projects WHERE id=? AND user_id=?').get(id,req.user.id))return res.status(404).json({error:'Project not found.'});
+ try{
+  const {normalizeProject}=require('./services/portfolioProfile');
+  const project=normalizeProject(req.body);
+  db.prepare('UPDATE student_projects SET title=?,description=?,technologies=?,repository_url=?,demo_url=?,start_date=?,end_date=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=?')
+   .run(project.title,project.description,JSON.stringify(project.technologies),project.repositoryUrl,project.demoUrl,project.startDate,project.endDate,id,req.user.id);
+  const row=db.prepare('SELECT * FROM student_projects WHERE id=? AND user_id=?').get(id,req.user.id);
+  res.json({...row,technologies:JSON.parse(row.technologies)});
+ }catch(error){res.status(400).json({error:error.message});}
+});
+app.delete('/api/student/portfolio/projects/:id',auth,requireStudent,(req,res)=>{
+ const id=Number(req.params.id);
+ if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:'A valid project ID is required.'});
+ const result=db.prepare('DELETE FROM student_projects WHERE id=? AND user_id=?').run(id,req.user.id);
+ if(!result.changes)return res.status(404).json({error:'Project not found.'});
+ res.json({deleted:true,id});
+});
+app.get('/api/student/resume-profile',auth,requireStudent,(req,res)=>{
+ const row=db.prepare('SELECT * FROM student_resume_profiles WHERE user_id=?').get(req.user.id);
+ res.json(row?{...row,skills:JSON.parse(row.skills||'[]'),links:JSON.parse(row.links||'[]')}:{summary:'',education:'',experience:'',skills:[],links:[]});
+});
+app.put('/api/student/resume-profile',auth,requireStudent,(req,res)=>{
+ try{
+  const {normalizeResumeProfile}=require('./services/portfolioProfile');
+  const profile=normalizeResumeProfile(req.body);
+  db.prepare('INSERT INTO student_resume_profiles(user_id,summary,education,experience,skills,links) VALUES(?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET summary=excluded.summary,education=excluded.education,experience=excluded.experience,skills=excluded.skills,links=excluded.links,updated_at=CURRENT_TIMESTAMP')
+   .run(req.user.id,profile.summary,profile.education,profile.experience,JSON.stringify(profile.skills),JSON.stringify(profile.links));
+  res.json(profile);
+ }catch(error){res.status(400).json({error:error.message});}
+});
+
+app.get('/api/admin/analytics/funnel',auth,adminOnly,(req,res)=>{
+ const {buildPlacementFunnel}=require('./services/placementFunnel');
+ const rows=db.prepare('SELECT status FROM applications').all();
+ res.json(buildPlacementFunnel(rows));
+});
+
+// Student progress report and monthly placement trend analytics.
+app.get('/api/student/progress-report',auth,requireStudent,(req,res)=>{
+ const {buildStudentProgressReport}=require('./services/studentProgressReport');
+ const profile=db.prepare('SELECT id,name,email,department,graduation_year,skills FROM users WHERE id=?').get(req.user.id);
+ const applications=db.prepare('SELECT status,created_at FROM applications WHERE user_id=?').all(req.user.id);
+ const goals=db.prepare('SELECT id,status FROM career_goals WHERE user_id=?').all(req.user.id);
+ const tasks=db.prepare('SELECT goal_id,status,estimated_hours FROM learning_tasks WHERE user_id=?').all(req.user.id);
+ const sessions=db.prepare('SELECT score FROM interview_practice_sessions WHERE user_id=? ORDER BY practiced_at DESC LIMIT 50').all(req.user.id);
+ res.json(buildStudentProgressReport({profile,applications,goals,tasks,sessions}));
+});
+app.get('/api/admin/analytics/monthly-trend',auth,adminOnly,(req,res)=>{
+ const {buildMonthlyApplicationTrend,summarizeTrend}=require('./services/applicationTrend');
+ const rows=db.prepare('SELECT status,applied_at,created_at FROM applications ORDER BY COALESCE(applied_at,created_at) ASC').all();
+ const trend=buildMonthlyApplicationTrend(rows);
+ res.json({trend,summary:summarizeTrend(trend)});
+});
+
+
+// Explainable career-planning endpoints.
+app.post('/api/student/career-roadmap',auth,requireStudent,(req,res)=>{
+ try{
+  const {buildCareerRoadmap}=require('./services/careerRoadmapPlanner');
+  res.json(buildCareerRoadmap(req.body.items||[],{hoursPerWeek:req.body.hoursPerWeek||6,startDate:req.body.startDate||new Date()}));
+ }catch(error){res.status(400).json({error:error.message});}
+});
+app.post('/api/student/interview-scorecard',auth,requireStudent,(req,res)=>{
+ try{
+  const {scoreInterviewScorecard}=require('./services/interviewScorecard');
+  res.json(scoreInterviewScorecard(req.body.scores||{},req.body.weights));
+ }catch(error){res.status(400).json({error:error.message});}
+});
+app.get('/api/student/portfolio/health',auth,requireStudent,(req,res)=>{
+ const {assessPortfolioHealth}=require('./services/portfolioHealth');
+ const projects=db.prepare('SELECT * FROM student_projects WHERE user_id=? ORDER BY created_at DESC').all(req.user.id);
+ res.json(assessPortfolioHealth(projects));
+});
+
+
+// Placement scorecard and admin capacity planning endpoints.
+app.post('/api/student/placement-scorecard',auth,requireStudent,(req,res)=>{
+ try{
+  const {evaluatePlacementProfile}=require('./services/placementScorecard');
+  res.json(evaluatePlacementProfile(req.body.scores||{},req.body.criteria));
+ }catch(error){res.status(400).json({error:error.message});}
+});
+app.post('/api/admin/drive-capacity-plan',auth,adminOnly,(req,res)=>{
+ try{
+  const {allocateCandidates}=require('./services/driveCapacityPlanner');
+  res.json(allocateCandidates(req.body.candidates||[],req.body.capacity));
+ }catch(error){res.status(400).json({error:error.message});}
+});
+app.post('/api/admin/mentor-allocation',auth,adminOnly,(req,res)=>{
+ try{
+  const {allocateStudents}=require('./services/mentorAllocation');
+  res.json(allocateStudents(req.body.students||[],req.body.mentors||[]));
+ }catch(error){res.status(400).json({error:error.message});}
+});
+
+
+// Additional student and administrator decision-support endpoints.
+app.post('/api/student/offer-decision',auth,requireStudent,(req,res)=>{
+ try{
+  const {evaluateOfferDecision,validateDecision}=require('./services/offerAcceptance');
+  const evaluation=evaluateOfferDecision(req.body.offer||{},req.body.preferences||{});
+  const selected=req.body.decision?validateDecision(req.body.decision):evaluation.suggestedDecision;
+  res.json({...evaluation,selectedDecision:selected});
+ }catch(error){res.status(400).json({error:error.message});}
+});
+app.get('/api/admin/analytics/company-performance',auth,adminOnly,(req,res)=>{
+ const {summarizeCompanyApplications}=require('./services/companyMetrics');
+ const rows=db.prepare('SELECT o.company,a.status FROM applications a LEFT JOIN opportunities o ON o.id=a.opportunity_id').all();
+ res.json(summarizeCompanyApplications(rows));
+});
+app.get('/api/admin/analytics/cohort-summary',auth,adminOnly,(req,res)=>{
+ const {summarizeCohort}=require('./services/cohortAnalytics');
+ const rows=db.prepare('SELECT id,department,graduation_year,cgpa,skills,resume_url FROM users WHERE role=?').all('student');
+ res.json(summarizeCohort(rows));
+});
 
 app.get('/api/admin/analytics', auth, adminOnly, (req, res) => {
   const { calculatePlacementStatistics } = require('./services/placementStatistics');
