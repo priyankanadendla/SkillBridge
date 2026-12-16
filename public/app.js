@@ -68,6 +68,30 @@ async function showProfile(){
   if(!currentUser){authModal('login');return}
   try{const u=await request('/profile');dashboard('My profile','Keep your information and skills up to date.',`<div class="panel" style="max-width:650px"><form id="profileForm"><div class="field"><label>Full name</label><input name="name" required value="${esc(u.name)}"></div><div class="field"><label>Email</label><input value="${esc(u.email)}" disabled></div><div class="form-row"><div class="field"><label>Department</label><input name="department" value="${esc(u.department)}"></div><div class="field"><label>Graduation year</label><input name="graduationYear" type="number" value="${esc(u.graduation_year)}"></div></div><div class="field"><label>Skills (comma separated)</label><textarea name="skills">${esc(u.skills)}</textarea></div><button class="btn btn-primary">Save profile</button></form></div>`);$('#profileForm').onsubmit=async e=>{e.preventDefault();try{const body=Object.fromEntries(new FormData(e.target).entries());const updated=await request('/profile',{method:'PUT',body:JSON.stringify(body)});currentUser={...currentUser,...updated};localStorage.setItem('sb_user',JSON.stringify(currentUser));updateAccount();toast('Profile updated.')}catch(err){toast(err.message)}}}catch(e){toast(e.message)}
 }
+
+async function downloadPlacementSummary() {
+  try {
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    const response = await fetch(API + '/admin/analytics/export', { headers });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Could not export placement summary.');
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'skillbridge-placement-summary.csv';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast('Placement summary downloaded.');
+  } catch (error) {
+    toast(error.message);
+  }
+}
+
 async function showAdmin(){
   if(currentUser?.role!=='admin'){authModal('login');return}
   try{const [apps,ops,analytics]=await Promise.all([request('/admin/applications'),request('/opportunities'),request('/admin/analytics')]);dashboard('Admin dashboard','Monitor placement activity, outcomes and student applications.',`
@@ -76,10 +100,11 @@ async function showAdmin(){
   <div class="panel"><h3 style="font:700 16px Manrope">Application status breakdown</h3><div class="table-wrap"><table><thead><tr><th>Status</th><th>Applications</th></tr></thead><tbody>${Object.entries(analytics.statuses).map(([status,count])=>`<tr><td>${esc(status)}</td><td>${count}</td></tr>`).join('')}</tbody></table></div></div>
   <div class="panel"><h3 style="font:700 16px Manrope">Monthly application activity</h3><div class="table-wrap"><table><thead><tr><th>Month</th><th>Applications</th></tr></thead><tbody>${analytics.byMonth.map(row=>`<tr><td>${esc(row.month)}</td><td>${row.applications}</td></tr>`).join('')||'<tr><td colspan="2">No application activity yet.</td></tr>'}</tbody></table></div></div>
   <div class="panel"><h3 style="font:700 16px Manrope">Top opportunities</h3><div class="table-wrap"><table><thead><tr><th>Role</th><th>Company</th><th>Applications</th><th>Selected</th></tr></thead><tbody>${analytics.topOpportunities.map(row=>`<tr><td>${esc(row.title)}</td><td>${esc(row.company)}</td><td>${row.applications}</td><td>${row.selected}</td></tr>`).join('')||'<tr><td colspan="4">No applications yet.</td></tr>'}</tbody></table></div></div>
-  <div class="admin-actions"><button class="btn btn-primary" id="addOpportunity">+ Add opportunity</button></div>
+  <div class="admin-actions"><button class="btn btn-primary" id="addOpportunity">+ Add opportunity</button><button class="btn btn-outline" id="exportAnalytics">Export placement summary CSV</button></div>
   <div class="panel"><h3 style="font:700 16px Manrope">Opportunities (${ops.length})</h3><div class="table-wrap"><table><thead><tr><th>Role</th><th>Company</th><th>Type</th><th>Deadline</th><th>Action</th></tr></thead><tbody>${ops.map(o=>`<tr><td>${esc(o.title)}</td><td>${esc(o.company)}</td><td>${esc(o.type)}</td><td>${esc(o.deadline)}</td><td><button class="text-btn" data-delete="${o.id}">Delete</button></td></tr>`).join('')}</tbody></table></div></div>
   <div class="panel"><h3 style="font:700 16px Manrope">Student applications (${apps.length})</h3><div class="table-wrap">${apps.length?`<table><thead><tr><th>Student</th><th>Opportunity</th><th>Applied</th><th>Status</th></tr></thead><tbody>${apps.map(a=>`<tr><td>${esc(a.student_name)}<br><small>${esc(a.email)}</small></td><td>${esc(a.title)}</td><td>${esc(a.applied_at)}</td><td><select data-status="${a.id}">${['Applied','Under Review','Shortlisted','Rejected','Selected'].map(s=>`<option ${s===a.status?'selected':''}>${s}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table>`:'<div class="empty">No applications received yet.</div>'}</div></div>`);
   $('#addOpportunity').onclick=()=>opportunityForm();
+  $('#exportAnalytics').onclick=downloadPlacementSummary;
   document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(confirm('Delete this opportunity and its applications?'))try{await request(`/opportunities/${b.dataset.delete}`,{method:'DELETE'});toast('Opportunity deleted.');showAdmin()}catch(e){toast(e.message)}});
   document.querySelectorAll('[data-status]').forEach(s=>s.onchange=async()=>{try{await request(`/admin/applications/${s.dataset.status}`,{method:'PATCH',body:JSON.stringify({status:s.value})});toast('Application status updated.')}catch(e){toast(e.message)}});
   }catch(e){toast(e.message)}
