@@ -25,7 +25,7 @@ A full-stack starter project with a responsive frontend, Express REST API, and p
    ```powershell
    npm install
    ```
-5. Optional: copy `.env.example` to `.env` and change `JWT_SECRET`.
+5. Copy `.env.example` to `.env` and set a unique `JWT_SECRET` (at least 32 random characters). For deployments, set `CORS_ORIGINS` to a comma-separated list of trusted frontend origins.
 6. Start the app:
    ```powershell
    npm start
@@ -33,6 +33,14 @@ A full-stack starter project with a responsive frontend, Express REST API, and p
 7. Open `http://localhost:4100` in your browser.
 
 The SQLite database is created automatically at `data/skillbridge.sqlite` on first start. Keep the `data` folder if you want to preserve your local data.
+
+## API security and tests
+- Adds baseline browser security headers and disables Express version disclosure.
+- Limits login and registration attempts to 10 per IP per 15-minute window.
+- Restricts cross-origin browser access to the configured `CORS_ORIGINS` allowlist.
+- Requires an explicit `JWT_SECRET` when `NODE_ENV=production`; the development fallback is for local use only.
+- Limits JSON request bodies to 100 KB and returns a JSON 404 for unknown `/api` routes.
+- Run the automated middleware tests with `npm test` (uses Node.js built-in test runner).
 
 ## Demo admin account
 - Email: `admin@skillbridge.local`

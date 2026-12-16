@@ -5,12 +5,26 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const path = require('path');
 const db = require('./db');
+const { securityHeaders, getAllowedOrigins, createRateLimiter } = require('./middleware/security');
 
 const app = express();
 const PORT = process.env.PORT || 4100;
-const SECRET = process.env.JWT_SECRET || 'skillbridge-local-development-secret-change-me';
-app.use(cors());
-app.use(express.json({ limit: '1mb' }));
+if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET must be configured before starting SkillBridge in production.');
+}
+const SECRET = process.env.JWT_SECRET || 'local-only-change-this-secret-before-deployment';
+const allowedOrigins = getAllowedOrigins();
+const authLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10 });
+app.disable('x-powered-by');
+app.use(securityHeaders);
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+    return callback(null, false);
+  },
+  credentials: true
+}));
+app.use(express.json({ limit: '100kb' }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
 function auth(req, res, next) {
@@ -66,7 +80,7 @@ seed();
 
 app.get('/api/health', (req,res) => res.json({status:'ok', database:'connected', app:'SkillBridge'}));
 
-app.post('/api/auth/register', (req,res) => {
+app.post('/api/auth/register', authLimiter, (req,res) => {
   try {
     const {name,email,password,department='',graduationYear=2027,skills=''} = req.body;
     if (!name || !email || !password) return res.status(400).json({error:'Name, email and password are required.'});
@@ -83,7 +97,7 @@ app.post('/api/auth/register', (req,res) => {
   }
 });
 
-app.post('/api/auth/login', (req,res) => {
+app.post('/api/auth/login', authLimiter, (req,res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   const user = db.prepare('SELECT * FROM users WHERE email=?').get(email);
   if (!user || !bcrypt.compareSync(String(req.body.password || ''),user.password_hash)) return res.status(401).json({error:'Invalid email or password.'});
@@ -169,5 +183,6 @@ app.put('/api/profile', auth, (req,res) => {
   res.json(db.prepare('SELECT id,name,email,role,department,graduation_year,skills FROM users WHERE id=?').get(req.user.id));
 });
 
+app.use('/api', (req, res) => res.status(404).json({ error: 'API endpoint not found.' }));
 app.get('*', (req,res) => res.sendFile(path.join(__dirname,'..','public','index.html')));
 app.listen(PORT, () => console.log(`SkillBridge running at http://localhost:${PORT}`));
