@@ -1,0 +1,4 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {evaluateApplicationSla}=require('../src/services/applicationSla');
+test('flags overdue unreviewed applications',()=>a.equal(evaluateApplicationSla({createdAt:'2026-01-01T00:00:00Z'},'2026-01-05T00:00:00Z').overdue,true));
+test('does not flag reviewed applications',()=>a.equal(evaluateApplicationSla({createdAt:'2026-01-01',reviewedAt:'2026-01-02'},'2026-01-05').overdue,false));
+test('reports remaining review time',()=>a.equal(evaluateApplicationSla({createdAt:'2026-01-01T00:00:00Z'},'2026-01-02T00:00:00Z').remainingHours,48));
