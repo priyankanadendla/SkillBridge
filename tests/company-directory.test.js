@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {normalizeCompany}=require('../src/services/companyDirectory');
+test('normalizes company name and domain',()=>{const r=normalizeCompany({name:' Acme   Labs ',website:'https://www.acme.test/careers'});a.equal(r.company.name,'Acme Labs');a.equal(r.company.domain,'acme.test');});
+test('rejects malformed website',()=>a.equal(normalizeCompany({name:'Acme',website:'http://[bad'}).valid,false));
