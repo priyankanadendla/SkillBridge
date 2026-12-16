@@ -197,9 +197,26 @@ app.get('/api/admin/applications', auth, adminOnly, (req,res) => {
 app.patch('/api/admin/applications/:id', auth, adminOnly, (req,res) => {
   const allowed = ['Applied','Under Review','Shortlisted','Rejected','Selected'];
   if (!allowed.includes(req.body.status)) return res.status(400).json({error:'Invalid application status.'});
-  const info = db.prepare('UPDATE applications SET status=? WHERE id=?').run(req.body.status,Number(req.params.id));
-  if (!info.changes) return res.status(404).json({error:'Application not found.'});
-  res.json({message:'Application status updated.'});
+  const applicationId = Number(req.params.id);
+  const current = db.prepare('SELECT id,status FROM applications WHERE id=?').get(applicationId);
+  if (!current) return res.status(404).json({error:'Application not found.'});
+  const update = db.transaction(() => {
+    if (current.status === req.body.status) return false;
+    db.prepare('UPDATE applications SET status=? WHERE id=?').run(req.body.status,applicationId);
+    db.prepare(`INSERT INTO application_status_history(application_id,previous_status,new_status,changed_by)
+      VALUES(?,?,?,?)`).run(applicationId,current.status,req.body.status,req.user.id);
+    return true;
+  });
+  const changed = update();
+  res.json({message:changed ? 'Application status updated.' : 'Application status is unchanged.',changed});
+});
+app.get('/api/admin/applications/:id/history', auth, adminOnly, (req,res) => {
+  const applicationId = Number(req.params.id);
+  if (!db.prepare('SELECT id FROM applications WHERE id=?').get(applicationId)) return res.status(404).json({error:'Application not found.'});
+  const history = db.prepare(`SELECT h.id,h.previous_status,h.new_status,h.changed_at,u.name AS changed_by
+    FROM application_status_history h LEFT JOIN users u ON u.id=h.changed_by
+    WHERE h.application_id=? ORDER BY h.changed_at DESC,h.id DESC`).all(applicationId);
+  res.json(history);
 });
 app.get('/api/profile', auth, (req,res) => {
   const user = db.prepare('SELECT id,name,email,role,department,graduation_year,skills,created_at FROM users WHERE id=?').get(req.user.id);
