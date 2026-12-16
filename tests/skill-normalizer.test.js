@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {parseSkills,compareSkills}=require('../src/services/skillNormalizer');
+test('deduplicates and canonicalizes aliases',()=>a.deepEqual(parseSkills('JS, javascript, NodeJS'),['javascript','node.js']));
+test('returns an integer match percentage',()=>a.deepEqual(compareSkills('Java, SQL','Java'),{matched:['java'],missing:['sql'],score:50}));
