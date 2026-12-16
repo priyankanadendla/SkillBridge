@@ -151,6 +151,27 @@ app.delete('/api/opportunities/:id', auth, adminOnly, (req,res) => {
   res.json({message:'Opportunity deleted.'});
 });
 
+app.get('/api/saved-opportunities', auth, (req,res) => {
+  const rows = db.prepare(`SELECT o.*, s.saved_at FROM saved_opportunities s
+    JOIN opportunities o ON o.id=s.opportunity_id
+    WHERE s.user_id=? ORDER BY s.saved_at DESC`).all(req.user.id);
+  res.json(rows);
+});
+app.post('/api/saved-opportunities/:id', auth, (req,res) => {
+  const opportunityId = Number(req.params.id);
+  if (!Number.isSafeInteger(opportunityId) || opportunityId < 1) return res.status(400).json({error:'Invalid opportunity id.'});
+  if (!db.prepare('SELECT id FROM opportunities WHERE id=?').get(opportunityId)) return res.status(404).json({error:'Opportunity not found.'});
+  db.prepare('INSERT OR IGNORE INTO saved_opportunities(user_id,opportunity_id) VALUES(?,?)').run(req.user.id,opportunityId);
+  res.status(200).json({saved:true,opportunityId});
+});
+app.delete('/api/saved-opportunities/:id', auth, (req,res) => {
+  const opportunityId = Number(req.params.id);
+  if (!Number.isSafeInteger(opportunityId) || opportunityId < 1) return res.status(400).json({error:'Invalid opportunity id.'});
+  const result = db.prepare('DELETE FROM saved_opportunities WHERE user_id=? AND opportunity_id=?').run(req.user.id,opportunityId);
+  if (!result.changes) return res.status(404).json({error:'Saved opportunity not found.'});
+  res.json({saved:false,opportunityId});
+});
+
 app.post('/api/applications', auth, (req,res) => {
   const opportunityId = Number(req.body.opportunityId);
   if (req.user.role !== 'student') return res.status(403).json({error:'Only student accounts can apply.'});
