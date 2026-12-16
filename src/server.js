@@ -151,6 +151,46 @@ app.delete('/api/opportunities/:id', auth, adminOnly, (req,res) => {
   res.json({message:'Opportunity deleted.'});
 });
 
+
+function requireStudent(req,res,next) {
+  if (req.user.role !== 'student') return res.status(403).json({error:'Student account required.'});
+  next();
+}
+app.get('/api/saved-opportunities', auth, requireStudent, (req,res) => {
+  const rows = db.prepare(`SELECT o.*,s.saved_at
+    FROM saved_opportunities s
+    JOIN opportunities o ON o.id=s.opportunity_id
+    WHERE s.user_id=?
+    ORDER BY s.saved_at DESC,s.id DESC`).all(req.user.id);
+  res.json(rows);
+});
+app.post('/api/saved-opportunities/:opportunityId', auth, requireStudent, (req,res) => {
+  const { normalizeOpportunityId } = require('./services/savedOpportunityRules');
+  const opportunityId = normalizeOpportunityId(req.params.opportunityId);
+  if (!opportunityId) return res.status(400).json({error:'A valid opportunity ID is required.'});
+  if (!db.prepare('SELECT id FROM opportunities WHERE id=?').get(opportunityId)) {
+    return res.status(404).json({error:'Opportunity not found.'});
+  }
+  try {
+    db.prepare('INSERT INTO saved_opportunities(user_id,opportunity_id) VALUES(?,?)')
+      .run(req.user.id,opportunityId);
+    res.status(201).json({saved:true,opportunityId});
+  } catch (error) {
+    if (error.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+      return res.status(409).json({error:'Opportunity is already saved.'});
+    }
+    res.status(400).json({error:'Could not save this opportunity.'});
+  }
+});
+app.delete('/api/saved-opportunities/:opportunityId', auth, requireStudent, (req,res) => {
+  const { normalizeOpportunityId } = require('./services/savedOpportunityRules');
+  const opportunityId = normalizeOpportunityId(req.params.opportunityId);
+  if (!opportunityId) return res.status(400).json({error:'A valid opportunity ID is required.'});
+  const result = db.prepare('DELETE FROM saved_opportunities WHERE user_id=? AND opportunity_id=?')
+    .run(req.user.id,opportunityId);
+  res.json({saved:false,removed:result.changes > 0,opportunityId});
+});
+
 app.post('/api/applications', auth, (req,res) => {
   const opportunityId = Number(req.body.opportunityId);
   if (req.user.role !== 'student') return res.status(403).json({error:'Only student accounts can apply.'});
