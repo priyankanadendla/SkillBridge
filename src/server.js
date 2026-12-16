@@ -218,6 +218,9 @@ app.patch('/api/admin/applications/:id', auth, adminOnly, (req,res) => {
     db.prepare('UPDATE applications SET status=? WHERE id=?').run(req.body.status,applicationId);
     db.prepare(`INSERT INTO application_status_history(application_id,previous_status,new_status,changed_by)
       VALUES(?,?,?,?)`).run(applicationId,current.status,req.body.status,req.user.id);
+    const application = db.prepare('SELECT user_id FROM applications WHERE id=?').get(applicationId);
+    db.prepare('INSERT INTO notifications(user_id,application_id,title,message) VALUES(?,?,?,?)')
+      .run(application.user_id,applicationId,'Application status updated',`Your application status changed from ${current.status} to ${req.body.status}.`);
     return true;
   });
   const changed = update();
@@ -231,6 +234,22 @@ app.get('/api/admin/applications/:id/history', auth, adminOnly, (req,res) => {
     WHERE h.application_id=? ORDER BY h.changed_at DESC,h.id DESC`).all(applicationId);
   res.json(history);
 });
+app.get('/api/notifications', auth, (req,res) => {
+  const rows = db.prepare(`SELECT id,application_id,title,message,read_at,created_at
+    FROM notifications WHERE user_id=? ORDER BY created_at DESC,id DESC LIMIT 100`).all(req.user.id);
+  res.json({items:rows,unreadCount:rows.filter(item => !item.read_at).length});
+});
+app.patch('/api/notifications/:id/read', auth, (req,res) => {
+  const result = db.prepare(`UPDATE notifications SET read_at=COALESCE(read_at,CURRENT_TIMESTAMP)
+    WHERE id=? AND user_id=?`).run(Number(req.params.id),req.user.id);
+  if (!result.changes) return res.status(404).json({error:'Notification not found.'});
+  res.json({message:'Notification marked as read.'});
+});
+app.patch('/api/notifications/read-all', auth, (req,res) => {
+  const result = db.prepare('UPDATE notifications SET read_at=CURRENT_TIMESTAMP WHERE user_id=? AND read_at IS NULL').run(req.user.id);
+  res.json({updated:result.changes});
+});
+
 app.get('/api/profile', auth, (req,res) => {
   const user = db.prepare('SELECT id,name,email,role,department,graduation_year,skills,created_at FROM users WHERE id=?').get(req.user.id);
   res.json(user);
