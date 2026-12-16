@@ -159,9 +159,11 @@ app.post('/api/applications', auth, (req,res) => {
     const createApplication = db.transaction(() => {
       const info = db.prepare('INSERT INTO applications(user_id,opportunity_id,cover_note) VALUES(?,?,?)')
         .run(req.user.id,opportunityId,String(req.body.coverNote || '').trim());
+      const { createInitialHistoryEntry } = require('./services/applicationStatusHistory');
+      const event = createInitialHistoryEntry(info.lastInsertRowid,req.user.id);
       db.prepare(`INSERT INTO application_status_history
         (application_id,previous_status,new_status,changed_by_id,note)
-        VALUES(?,NULL,'Applied',?,'Application submitted')`).run(info.lastInsertRowid,req.user.id);
+        VALUES(@applicationId,@previousStatus,@newStatus,@changedById,@note)`).run(event);
       return info.lastInsertRowid;
     });
     const applicationId = createApplication();
