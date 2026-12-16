@@ -1,0 +1,1 @@
+const m={pending:['accepted','declined'],accepted:['withdrawn'],declined:[],withdrawn:[]};function transition(from,to){if(!m[from]?.includes(to))throw Error('invalid offer transition');return {status:to,changedAt:new Date().toISOString()};}module.exports={transition};

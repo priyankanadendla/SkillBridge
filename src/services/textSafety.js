@@ -1,0 +1,2 @@
+function normalizeText(value,{maxLength=500,collapseWhitespace=true}={}){let text=String(value??'').normalize('NFKC').replace(/[\u0000-\u001F\u007F]/g,'');if(collapseWhitespace)text=text.replace(/\s+/g,' ');text=text.trim();return {value:text.slice(0,maxLength),truncated:text.length>maxLength,length:Math.min(text.length,maxLength)};}
+module.exports={normalizeText};

@@ -1,0 +1,1 @@
+const {test}=require('node:test'),a=require('node:assert/strict'),{normalize}=require('../src/services/placement-wave2/availability');test('deduplicates locations',()=>a.deepEqual(normalize({mode:'remote',locations:[' Hyd ','Hyd']}).locations,['Hyd']));test('checks mode',()=>a.throws(()=>normalize({mode:'office'})));test('checks date',()=>a.throws(()=>normalize({from:'bad'})));

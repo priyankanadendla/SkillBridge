@@ -1,0 +1,3 @@
+function duplicateApplicationKey(studentId,opportunityId){const student=Number(studentId),opportunity=Number(opportunityId);if(!Number.isSafeInteger(student)||student<=0||!Number.isSafeInteger(opportunity)||opportunity<=0)throw new TypeError('Student and opportunity IDs must be positive integers.');return `${student}:${opportunity}`;}
+function findDuplicateApplication(rows,studentId,opportunityId){const key=duplicateApplicationKey(studentId,opportunityId);return rows.find(row=>duplicateApplicationKey(row.student_id,row.opportunity_id)===key)||null;}
+module.exports={duplicateApplicationKey,findDuplicateApplication};

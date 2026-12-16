@@ -1,0 +1,1 @@
+function validate({start,end,now=new Date()}={}){const a=new Date(start),b=new Date(end);if(isNaN(a)||isNaN(b))throw Error('valid dates required');if(a<new Date(now))throw Error('cannot schedule in past');if(b<=a)throw Error('end must follow start');return {start:a.toISOString(),end:b.toISOString(),durationMinutes:(b-a)/60000};}module.exports={validate};

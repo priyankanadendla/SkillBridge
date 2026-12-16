@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {validateResume}=require('../src/services/resumeMetadata');
+test('accepts a bounded PDF',()=>a.equal(validateResume({name:'resume.pdf',mimeType:'application/pdf',size:1024}).valid,true));
+test('rejects executable and oversized files',()=>{const r=validateResume({name:'resume.exe',mimeType:'application/pdf',size:9000000});a.ok(r.errors.includes('UNSUPPORTED_EXTENSION'));a.ok(r.errors.includes('INVALID_SIZE'));});

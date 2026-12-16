@@ -1,0 +1,1 @@
+function normalize({mode='any',from,locations=[]}={}){if(!['onsite','hybrid','remote','any'].includes(mode))throw Error('invalid mode');const d=from?new Date(from):null;if(d&&isNaN(d))throw Error('invalid date');return {mode,availableFrom:d?d.toISOString().slice(0,10):null,locations:[...new Set(locations.map(x=>String(x).trim()).filter(Boolean))]};}module.exports={normalize};

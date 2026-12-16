@@ -1,0 +1,2 @@
+function normalizeEmail(value){const email=String(value||'').trim().toLowerCase();if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return {valid:false,email:null};const [local,domain]=email.split('@');if(local.length>64||domain.split('.').some(x=>!x||x.length>63))return {valid:false,email:null};return {valid:true,email};}
+module.exports={normalizeEmail};

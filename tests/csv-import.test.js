@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {validateCsvRows}=require('../src/services/csvImport');
+test('checks required headers',()=>a.equal(validateCsvRows([['name','email'],['A','a@b.c']],['name','email']).valid,true));
+test('reports missing headers and malformed rows',()=>{const r=validateCsvRows([['name','email'],['A']],['name','department']);a.equal(r.valid,false);a.deepEqual(r.malformedRows,[2]);});

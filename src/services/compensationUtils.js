@@ -1,0 +1,2 @@
+function normalizeCompensation(value){const raw=String(value||'').trim();if(!raw)return {raw,amount:null,currency:null,period:null};const amountMatch=raw.replace(/,/g,'').match(/(?:₹|INR|Rs\.?|\$)?\s*(\d+(?:\.\d+)?)/i);const amount=amountMatch?Number(amountMatch[1]):null;const currency=/₹|INR|Rs\.?/i.test(raw)?'INR':/\$/.test(raw)?'USD':null;const period=/month|monthly|\/\s*month/i.test(raw)?'monthly':/year|annual|lpa|per annum/i.test(raw)?'annual':null;return {raw,amount,currency,period};}
+module.exports={normalizeCompensation};

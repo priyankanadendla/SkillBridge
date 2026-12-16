@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {createApplicationReference,isApplicationReference}=require('../src/services/applicationReference');
+test('creates a dated reference with fixed random suffix',()=>{const ref=createApplicationReference({date:new Date('2027-01-02T00:00:00Z'),randomBytes:()=>Buffer.from('0102030405','hex')});a.equal(ref,'SB-20270102-0102030405');a.equal(isApplicationReference(ref),true);});
+test('rejects malformed references',()=>a.equal(isApplicationReference('SB-invalid'),false));

@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {summarizeApplications}=require('../src/services/applicationSummary');
+test('aggregates statuses and rates',()=>{const r=summarizeApplications([{status:'Selected'},{status:'Rejected'},{status:'Applied'}]);a.equal(r.total,3);a.equal(r.selectedRate,33);a.equal(r.decisionRate,67);});
+test('handles empty data',()=>a.equal(summarizeApplications([]).selectedRate,0));

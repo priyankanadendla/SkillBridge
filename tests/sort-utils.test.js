@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {sortRecords}=require('../src/services/sortUtils');
+test('sorts numbers and keeps stable order for ties',()=>a.deepEqual(sortRecords([{n:2,id:'a'},{n:1,id:'b'},{n:1,id:'c'}],{field:'n',direction:'asc'}).map(x=>x.id),['b','c','a']));
+test('handles missing values deterministically',()=>a.equal(sortRecords([{n:null},{n:1}],{field:'n',direction:'asc'})[0].n,1));

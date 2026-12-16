@@ -1,0 +1,2 @@
+function review({type,decision,reviewer,reason=''}={}){if(!String(type||'').trim()||!String(reviewer||'').trim())throw Error('type and reviewer required');if(!['approved','rejected','needs_changes'].includes(decision))throw Error('invalid decision');if(decision==='rejected'&&!String(reason).trim())throw Error('rejection reason required');return {type:String(type).trim(),decision,reviewer:String(reviewer).trim(),reason:String(reason).trim(),reviewedAt:new Date().toISOString()};}
+module.exports={review};

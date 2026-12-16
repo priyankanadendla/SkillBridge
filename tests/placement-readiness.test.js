@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {calculateReadiness}=require('../src/services/placementReadiness');
+test('returns a complete readiness checklist',()=>{const r=calculateReadiness({name:'A',email:'a@b.c',department:'IT',skills:'Java,SQL,JS',resumeUrl:'x'},{applications:1,practiceSessions:3});a.equal(r.score,100);a.deepEqual(r.missing,[]);});
+test('reports missing preparation items',()=>a.equal(calculateReadiness({},{}).score,0));
