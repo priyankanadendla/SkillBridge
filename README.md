@@ -6,6 +6,7 @@ A full-stack starter project with a responsive frontend, Express REST API, and p
 - Student registration and login (hashed passwords, JWT authentication)
 - Student profile and skills editing
 - Browse, search, and filter jobs and internships
+- Save opportunities to a personal shortlist and remove them when plans change
 - Apply to opportunities and prevent duplicate applications
 - Track application statuses
 - Admin dashboard to publish/delete opportunities and update application statuses
@@ -56,6 +57,9 @@ Log in with the admin account to open the Admin tab. For normal usage, register 
 | POST | `/api/auth/login` | Login | Public |
 | GET | `/api/opportunities` | List/search opportunities | Public |
 | GET | `/api/opportunities/:id` | Opportunity details | Public |
+| GET | `/api/saved-opportunities` | List the signed-in student's saved opportunities | Student |
+| POST | `/api/saved-opportunities/:opportunityId` | Save an opportunity | Student |
+| DELETE | `/api/saved-opportunities/:opportunityId` | Remove a saved opportunity | Student |
 | POST | `/api/opportunities` | Create opportunity | Admin |
 | PUT | `/api/opportunities/:id` | Update opportunity | Admin |
 | DELETE | `/api/opportunities/:id` | Delete opportunity | Admin |
@@ -87,6 +91,8 @@ SkillBridge/
 - [ ] Home page shows seeded opportunities
 - [ ] Register a student account
 - [ ] Log out and log back in
+- [ ] Save an opportunity and confirm it appears in Saved
+- [ ] Remove an opportunity from the Saved list
 - [ ] Apply to an opportunity
 - [ ] Open My applications and confirm the record appears
 - [ ] Edit profile skills

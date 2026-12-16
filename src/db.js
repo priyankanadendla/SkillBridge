@@ -56,4 +56,14 @@ CREATE INDEX IF NOT EXISTS idx_application_status_history_application
   ON application_status_history(application_id, changed_at, id);
 `);
 
+CREATE TABLE IF NOT EXISTS saved_opportunities (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  opportunity_id INTEGER NOT NULL REFERENCES opportunities(id) ON DELETE CASCADE,
+  saved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(user_id, opportunity_id)
+);
+CREATE INDEX IF NOT EXISTS idx_saved_opportunities_user
+  ON saved_opportunities(user_id, saved_at DESC);
+
 module.exports = db;

@@ -2,6 +2,7 @@ const API = '/api';
 let token = localStorage.getItem('sb_token') || '';
 let currentUser = JSON.parse(localStorage.getItem('sb_user') || 'null');
 let opportunities = [];
+let savedOpportunityIds = new Set();
 const $ = s => document.querySelector(s);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function request(path, options={}) {
@@ -24,12 +25,12 @@ function updateAccount() {
   $('#registerOpen')?.addEventListener('click',()=>authModal('register'));
   $('#logoutBtn')?.addEventListener('click',logout);
   $('#mainNav').innerHTML = currentUser
-    ? `<a href="#" data-view="home" class="active">Explore</a><a href="#" data-view="applications">My applications</a><a href="#" data-view="profile">My profile</a>${currentUser.role==='admin'?'<a href="#" data-view="admin">Admin</a>':''}`
+    ? `<a href="#" data-view="home" class="active">Explore</a>${currentUser.role==='student'?'<a href="#" data-view="saved">Saved</a><a href="#" data-view="applications">My applications</a>':''}<a href="#" data-view="profile">My profile</a>${currentUser.role==='admin'?'<a href="#" data-view="admin">Admin</a>':''}`
     : '<a href="#" data-view="home" class="active">Explore</a>';
   bindNav();
 }
 function bindNav(){document.querySelectorAll('[data-view]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();showView(a.dataset.view)}))}
-function logout(){token='';currentUser=null;localStorage.removeItem('sb_token');localStorage.removeItem('sb_user');updateAccount();showView('home');toast('You have logged out.')}
+function logout(){token='';currentUser=null;savedOpportunityIds=new Set();localStorage.removeItem('sb_token');localStorage.removeItem('sb_user');updateAccount();showView('home');toast('You have logged out.')}
 function modal(content, extra=''){ $('#modalRoot').innerHTML=`<div class="modal-backdrop"><div class="modal ${extra}"><button class="modal-close" id="modalClose">×</button>${content}</div></div>`;$('#modalClose').onclick=closeModal;$('.modal-backdrop').addEventListener('click',e=>{if(e.target.classList.contains('modal-backdrop'))closeModal()})}
 function closeModal(){$('#modalRoot').innerHTML=''}
 function authModal(mode) {
@@ -42,16 +43,48 @@ function authModal(mode) {
   <button class="btn btn-primary wide">${register?'Create account':'Log in'}</button></form>
   <div class="switch-copy">${register?'Already have an account?':'New to SkillBridge?'} <button id="switchAuth">${register?'Log in':'Create an account'}</button></div>`);
   $('#switchAuth').onclick=()=>authModal(register?'login':'register');
-  $('#authForm').onsubmit=async e=>{e.preventDefault();const body=Object.fromEntries(new FormData(e.target).entries());try{const data=await request(`/auth/${register?'register':'login'}`,{method:'POST',body:JSON.stringify(body)});token=data.token;currentUser=data.user;localStorage.setItem('sb_token',token);localStorage.setItem('sb_user',JSON.stringify(currentUser));closeModal();updateAccount();toast(register?'Account created successfully.':'Welcome back!');showView('home')}catch(err){toast(err.message)}};
+  $('#authForm').onsubmit=async e=>{e.preventDefault();const body=Object.fromEntries(new FormData(e.target).entries());try{const data=await request(`/auth/${register?'register':'login'}`,{method:'POST',body:JSON.stringify(body)});token=data.token;currentUser=data.user;localStorage.setItem('sb_token',token);localStorage.setItem('sb_user',JSON.stringify(currentUser));if(currentUser.role==='student')await loadSavedOpportunityIds();closeModal();updateAccount();toast(register?'Account created successfully.':'Welcome back!');showView('home')}catch(err){toast(err.message)}};
 }
 function renderOpportunities(rows) {
   $('#statTotal').textContent=rows.length;
   const grid=$('#opportunityGrid');
   if(!rows.length){grid.innerHTML='<div class="empty">No matching opportunities yet. Try a different search.</div>';return}
-  grid.innerHTML=rows.map(o=>`<article class="job-card"><div class="job-top"><span class="company-mark">${esc(o.company.slice(0,1).toUpperCase())}</span><span class="pill">${esc(o.type)}</span></div><h3>${esc(o.title)}</h3><div class="company">${esc(o.company)}</div><div class="job-meta"><span>⌖ ${esc(o.location)}</span><span>◷ ${esc(o.mode)}</span></div><div class="skills">${esc(o.skills||'Skills not specified')}</div><div class="job-footer"><small>Deadline · ${esc(o.deadline)}</small><button class="text-btn" data-detail="${o.id}">View details ↗</button></div></article>`).join('');
+  grid.innerHTML=rows.map(o=>`<article class="job-card"><div class="job-top"><span class="company-mark">${esc(o.company.slice(0,1).toUpperCase())}</span><span class="pill">${esc(o.type)}</span></div><h3>${esc(o.title)}</h3><div class="company">${esc(o.company)}</div><div class="job-meta"><span>⌖ ${esc(o.location)}</span><span>◷ ${esc(o.mode)}</span></div><div class="skills">${esc(o.skills||'Skills not specified')}</div><div class="job-footer"><small>Deadline · ${esc(o.deadline)}</small><button class="text-btn" data-detail="${o.id}">View details ↗</button>${currentUser?.role==='student'?`<button class="text-btn" data-save="${o.id}">${savedOpportunityIds.has(Number(o.id))?'Saved ✓':'Save +'}</button>`:''}</div></article>`).join('');
   grid.querySelectorAll('[data-detail]').forEach(b=>b.onclick=()=>showOpportunity(Number(b.dataset.detail)));
+  grid.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>toggleSavedOpportunity(Number(b.dataset.save)));
 }
-async function loadOpportunities(){try{opportunities=await request('/opportunities');filterOpportunities()}catch(e){$('#opportunityGrid').innerHTML=`<div class="empty">${esc(e.message)}. Please refresh.</div>`}}
+async function loadOpportunities(){try{opportunities=await request('/opportunities');if(currentUser?.role==='student')await loadSavedOpportunityIds();filterOpportunities()}catch(e){$('#opportunityGrid').innerHTML=`<div class="empty">${esc(e.message)}. Please refresh.</div>`}}
+async function loadSavedOpportunityIds(){
+  if(currentUser?.role!=='student'){savedOpportunityIds=new Set();return}
+  const rows=await request('/saved-opportunities');
+  savedOpportunityIds=new Set(rows.map(row=>Number(row.id)));
+}
+async function loadOpportunities(){try{opportunities=await request('/opportunities');if(currentUser?.role==='student')await loadSavedOpportunityIds();filterOpportunities()}catch(e){$('#opportunityGrid').innerHTML=`<div class="empty">${esc(e.message)}. Please refresh.</div>`}}
+async function toggleSavedOpportunity(opportunityId){
+  if(currentUser?.role!=='student'){toast('Log in with a student account to save opportunities.');return}
+  try{
+    if(savedOpportunityIds.has(opportunityId)){
+      await request(`/saved-opportunities/${opportunityId}`,{method:'DELETE'});
+      savedOpportunityIds.delete(opportunityId);
+      toast('Opportunity removed from saved list.');
+    }else{
+      await request(`/saved-opportunities/${opportunityId}`,{method:'POST'});
+      savedOpportunityIds.add(opportunityId);
+      toast('Opportunity saved.');
+    }
+    if(document.querySelector('#app .dashboard')&&document.querySelector('#mainNav a.active')?.dataset.view==='saved')showSavedOpportunities();
+    else filterOpportunities();
+  }catch(error){toast(error.message)}
+}
+async function showSavedOpportunities(){
+  if(currentUser?.role!=='student'){authModal('login');return}
+  try{
+    const rows=await request('/saved-opportunities');
+    dashboard('Saved opportunities','Keep a shortlist of roles you want to revisit.',`<div class="opportunity-grid">${rows.length?rows.map(o=>`<article class="job-card"><div class="job-top"><span class="company-mark">${esc(o.company.slice(0,1).toUpperCase())}</span><span class="pill">${esc(o.type)}</span></div><h3>${esc(o.title)}</h3><div class="company">${esc(o.company)}</div><div class="job-meta"><span>⌖ ${esc(o.location)}</span><span>◷ ${esc(o.mode)}</span></div><div class="skills">${esc(o.skills||'Skills not specified')}</div><div class="job-footer"><small>Deadline · ${esc(o.deadline)}</small><button class="text-btn" data-detail="${o.id}">View details ↗</button><button class="text-btn" data-save="${o.id}">Remove</button></div></article>`).join(''):'<div class="empty">No saved opportunities yet. Explore roles and select Save to build your shortlist.</div>'}</div>`);
+    document.querySelectorAll('[data-detail]').forEach(button=>button.onclick=()=>showOpportunity(Number(button.dataset.detail)));
+    document.querySelectorAll('[data-save]').forEach(button=>button.onclick=()=>toggleSavedOpportunity(Number(button.dataset.save)));
+  }catch(error){toast(error.message)}
+}
 function filterOpportunities(){const q=($('#searchInput')?.value||'').toLowerCase();const type=$('#typeFilter')?.value||'';renderOpportunities(opportunities.filter(o=>(!type||o.type===type)&&[o.title,o.company,o.skills,o.location].join(' ').toLowerCase().includes(q)))}
 async function showOpportunity(id){
   try{const o=await request(`/opportunities/${id}`);modal(`<span class="pill">${esc(o.type)}</span><h2>${esc(o.title)}</h2><p>${esc(o.company)} · ${esc(o.location)} · ${esc(o.mode)}</p><div class="detail-description">${esc(o.description)}</div><div class="panel"><b style="font-size:12px">Skills</b><p class="subtle">${esc(o.skills||'Not specified')}</p><b style="font-size:12px">Compensation</b><p class="subtle">${esc(o.stipend||'Not specified')}</p><b style="font-size:12px">Application deadline</b><p class="subtle">${esc(o.deadline)}</p></div>${currentUser?.role==='student'?`<form id="applyForm"><div class="field"><label>Short note (optional)</label><textarea name="coverNote" placeholder="Tell the team why you're interested…"></textarea></div><button class="btn btn-primary wide">Apply now</button></form>`:!currentUser?'<button class="btn btn-primary wide" id="loginToApply">Log in to apply</button>': '<p class="subtle">Admin accounts cannot apply to opportunities.</p>'}`, 'detail-modal');
@@ -126,7 +159,7 @@ function opportunityForm(){
   <div class="field"><label>Skills</label><input name="skills"></div><div class="form-row"><div class="field"><label>Stipend / salary</label><input name="stipend"></div><div class="field"><label>Deadline</label><input name="deadline" type="date" required></div></div><button class="btn btn-primary wide">Publish opportunity</button></form>`);
   $('#opportunityForm').onsubmit=async e=>{e.preventDefault();try{await request('/opportunities',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(e.target).entries()))});closeModal();toast('Opportunity published.');showAdmin()}catch(err){toast(err.message)}};
 }
-function showView(view){document.querySelectorAll('#mainNav a').forEach(a=>a.classList.toggle('active',a.dataset.view===view));if(view==='home'){$('#app').innerHTML=document.querySelector('#homeTemplate')?.innerHTML||homeMarkup;$('#searchInput').addEventListener('input',filterOpportunities);$('#typeFilter').addEventListener('change',filterOpportunities);renderOpportunities(opportunities)}else if(view==='applications')showApplications();else if(view==='profile')showProfile();else if(view==='admin')showAdmin()}
+function showView(view){document.querySelectorAll('#mainNav a').forEach(a=>a.classList.toggle('active',a.dataset.view===view));if(view==='home'){$('#app').innerHTML=document.querySelector('#homeTemplate')?.innerHTML||homeMarkup;$('#searchInput').addEventListener('input',filterOpportunities);$('#typeFilter').addEventListener('change',filterOpportunities);renderOpportunities(opportunities)}else if(view==='saved')showSavedOpportunities();else if(view==='applications')showApplications();else if(view==='profile')showProfile();else if(view==='admin')showAdmin()}
 const homeMarkup = `<section class="hero"><div class="hero-copy"><span class="eyebrow"><span class="dot"></span> YOUR NEXT CHAPTER STARTS HERE</span><h1>Build your future.<br><span>One opportunity</span> at a time.</h1><p>Discover internships and early-career roles, showcase your skills, and keep every application moving forward.</p><a href="#opportunities" class="btn btn-primary hero-btn">Explore opportunities <span>↗</span></a><div class="trust-row"><div class="avatars"><i>P</i><i>A</i><i>R</i><i>+</i></div><span>Made for students ready to grow</span></div></div><div class="hero-art"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="float-card card-top"><span class="mini-icon">✦</span><div><b>New opportunity</b><small>Frontend Intern · Remote</small></div><span class="new-tag">NEW</span></div><div class="profile-visual"><div class="profile-head"></div><div class="profile-body"></div><div class="spark spark-one">✦</div><div class="spark spark-two">✧</div></div><div class="float-card card-bottom"><span class="check-icon">✓</span><div><b>Application sent</b><small>Your next step is closer</small></div></div></div></section><section class="stats"><div><b id="statTotal">—</b><span>Open opportunities</span></div><div><b>01</b><span>One place to get started</span></div><div><b>24/7</b><span>Your career dashboard</span></div></section><section class="section" id="opportunities"><div class="section-heading"><div><span class="eyebrow">FIND YOUR FIT</span><h2>Explore opportunities</h2><p>Roles that help turn what you know into what you can do.</p></div><div class="filters"><input id="searchInput" type="search" placeholder="Search role, company, skill…"><select id="typeFilter"><option value="">All opportunities</option><option>Job</option><option>Internship</option></select></div></div><div id="opportunityGrid" class="opportunity-grid"></div></section><footer><a class="brand" href="#"><span class="brand-mark">S</span> skillbridge</a><span>Find your path. Make your move.</span><span>© 2026 SkillBridge</span></footer>`;
 async function init(){
   try{const health=await fetch(API+'/health');if(!health.ok)throw new Error();}catch{$('#opportunityGrid').innerHTML='<div class="empty">Backend is not running. Start the server with <b>npm start</b>.</div>';return}
