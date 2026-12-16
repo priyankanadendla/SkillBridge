@@ -118,3 +118,14 @@ The authenticated career center provides weighted readiness scoring, explainable
 | GET / POST | \`/api/student/interview-practice\` | List or record interview practice |
 
 Matching is a transparent heuristic, not a hiring prediction. Resume feedback is a checklist and does not guarantee ATS performance.
+
+
+## Portfolio and resume APIs
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET / POST | \`/api/student/portfolio\` and \`/api/student/portfolio/projects\` | List or create portfolio projects |
+| PUT / DELETE | \`/api/student/portfolio/projects/:id\` | Update or delete an owned project |
+| GET / PUT | \`/api/student/resume-profile\` | Read or update the private resume profile |
+| GET | \`/api/admin/analytics/funnel\` | Read aggregate application funnel metrics |
+
+Project URLs are validated as external HTTPS links. Portfolio and resume data are private to the authenticated student.

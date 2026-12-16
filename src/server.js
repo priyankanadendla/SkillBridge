@@ -261,6 +261,61 @@ app.post('/api/student/interview-practice',auth,requireStudent,(req,res)=>{
 });
 app.get('/api/student/interview-practice',auth,requireStudent,(req,res)=>res.json(db.prepare('SELECT id,role,topic,duration_minutes,clarity,relevance,structure,confidence,score,notes,practiced_at FROM interview_practice_sessions WHERE user_id=? ORDER BY practiced_at DESC LIMIT 50').all(req.user.id)));
 
+
+// Student portfolio project management and resume profile persistence.
+app.get('/api/student/portfolio',auth,requireStudent,(req,res)=>{
+ const rows=db.prepare('SELECT * FROM student_projects WHERE user_id=? ORDER BY created_at DESC,id DESC').all(req.user.id);
+ res.json(rows.map(row=>({...row,technologies:JSON.parse(row.technologies||'[]')})));
+});
+app.post('/api/student/portfolio/projects',auth,requireStudent,(req,res)=>{
+ try{
+  const {normalizeProject}=require('./services/portfolioProfile');
+  const project=normalizeProject(req.body);
+  const result=db.prepare('INSERT INTO student_projects(user_id,title,description,technologies,repository_url,demo_url,start_date,end_date) VALUES(?,?,?,?,?,?,?,?)')
+   .run(req.user.id,project.title,project.description,JSON.stringify(project.technologies),project.repositoryUrl,project.demoUrl,project.startDate,project.endDate);
+  const row=db.prepare('SELECT * FROM student_projects WHERE id=? AND user_id=?').get(result.lastInsertRowid,req.user.id);
+  res.status(201).json({...row,technologies:JSON.parse(row.technologies)});
+ }catch(error){res.status(400).json({error:error.message});}
+});
+app.put('/api/student/portfolio/projects/:id',auth,requireStudent,(req,res)=>{
+ const id=Number(req.params.id);
+ if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:'A valid project ID is required.'});
+ if(!db.prepare('SELECT id FROM student_projects WHERE id=? AND user_id=?').get(id,req.user.id))return res.status(404).json({error:'Project not found.'});
+ try{
+  const {normalizeProject}=require('./services/portfolioProfile');
+  const project=normalizeProject(req.body);
+  db.prepare('UPDATE student_projects SET title=?,description=?,technologies=?,repository_url=?,demo_url=?,start_date=?,end_date=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=?')
+   .run(project.title,project.description,JSON.stringify(project.technologies),project.repositoryUrl,project.demoUrl,project.startDate,project.endDate,id,req.user.id);
+  const row=db.prepare('SELECT * FROM student_projects WHERE id=? AND user_id=?').get(id,req.user.id);
+  res.json({...row,technologies:JSON.parse(row.technologies)});
+ }catch(error){res.status(400).json({error:error.message});}
+});
+app.delete('/api/student/portfolio/projects/:id',auth,requireStudent,(req,res)=>{
+ const id=Number(req.params.id);
+ if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:'A valid project ID is required.'});
+ const result=db.prepare('DELETE FROM student_projects WHERE id=? AND user_id=?').run(id,req.user.id);
+ if(!result.changes)return res.status(404).json({error:'Project not found.'});
+ res.json({deleted:true,id});
+});
+app.get('/api/student/resume-profile',auth,requireStudent,(req,res)=>{
+ const row=db.prepare('SELECT * FROM student_resume_profiles WHERE user_id=?').get(req.user.id);
+ res.json(row?{...row,skills:JSON.parse(row.skills||'[]'),links:JSON.parse(row.links||'[]')}:{summary:'',education:'',experience:'',skills:[],links:[]});
+});
+app.put('/api/student/resume-profile',auth,requireStudent,(req,res)=>{
+ try{
+  const {normalizeResumeProfile}=require('./services/portfolioProfile');
+  const profile=normalizeResumeProfile(req.body);
+  db.prepare('INSERT INTO student_resume_profiles(user_id,summary,education,experience,skills,links) VALUES(?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET summary=excluded.summary,education=excluded.education,experience=excluded.experience,skills=excluded.skills,links=excluded.links,updated_at=CURRENT_TIMESTAMP')
+   .run(req.user.id,profile.summary,profile.education,profile.experience,JSON.stringify(profile.skills),JSON.stringify(profile.links));
+  res.json(profile);
+ }catch(error){res.status(400).json({error:error.message});}
+});
+
+app.get('/api/admin/analytics/funnel',auth,adminOnly,(req,res)=>{
+ const {buildPlacementFunnel}=require('./services/placementFunnel');
+ const rows=db.prepare('SELECT status FROM applications').all();
+ res.json(buildPlacementFunnel(rows));
+});
 app.get('/api/admin/analytics', auth, adminOnly, (req, res) => {
   const { calculatePlacementStatistics } = require('./services/placementStatistics');
   const records = db.prepare(`SELECT a.id, a.user_id, a.opportunity_id, a.status, a.applied_at,
