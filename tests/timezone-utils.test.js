@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {formatDateInTimeZone,toUtcIso}=require('../src/services/timezoneUtils');
+test('formats valid dates in requested timezone',()=>a.equal(typeof formatDateInTimeZone('2027-01-01T10:00:00Z','Asia/Kolkata'),'string'));
+test('returns null for invalid dates',()=>{a.equal(toUtcIso('invalid'),null);a.equal(formatDateInTimeZone('invalid'),null);});
