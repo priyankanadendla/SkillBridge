@@ -1,0 +1,1 @@
+function summarize({base=0,bonus=0,stipend=0,other=0,currency='INR'}={}){const v=[base,bonus,stipend,other].map(Number);if(v.some(x=>!Number.isFinite(x)||x<0))throw Error('amounts must be non-negative');return {currency:String(currency).toUpperCase(),components:{base:v[0],bonus:v[1],stipend:v[2],other:v[3]},total:v.reduce((a,b)=>a+b,0)};}module.exports={summarize};
