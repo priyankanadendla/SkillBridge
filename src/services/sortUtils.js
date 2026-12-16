@@ -1,0 +1,2 @@
+function sortRecords(records=[],{field='created_at',direction='desc'}={}){const sign=String(direction).toLowerCase()==='asc'?1:-1;return records.map((value,index)=>({value,index})).sort((a,b)=>{const x=a.value?.[field],y=b.value?.[field];let cmp=0;if(x==null&&y!=null)cmp=1;else if(y==null&&x!=null)cmp=-1;else if(typeof x==='number'&&typeof y==='number')cmp=x-y;else cmp=String(x??'').localeCompare(String(y??''),undefined,{numeric:true,sensitivity:'base'});return cmp*sign||a.index-b.index;}).map(x=>x.value);}
+module.exports={sortRecords};
