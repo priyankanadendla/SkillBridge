@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {canViewStudentProfile,visibleProfileFields}=require('../src/services/profileVisibility');
+test('allows owners and admins while respecting private profiles',()=>{const p={id:2,is_public:false};a.equal(canViewStudentProfile({id:2,role:'student'},p),true);a.equal(canViewStudentProfile({id:3,role:'student'},p),false);a.equal(canViewStudentProfile({id:3,role:'admin'},p),true);});
+test('exposes only approved profile fields',()=>{const r=visibleProfileFields({id:1,name:'A',email:'secret',password_hash:'x'});a.equal('email' in r,false);a.equal('password_hash' in r,false);});
