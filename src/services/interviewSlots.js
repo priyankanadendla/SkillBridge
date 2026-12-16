@@ -1,0 +1,4 @@
+function parseSlot(start,end){const a=new Date(start),b=new Date(end);if(!Number.isFinite(a.getTime())||!Number.isFinite(b.getTime())||b<=a)return null;return {start:a,end:b};}
+function overlaps(a,b){const x=parseSlot(a.start,a.end),y=parseSlot(b.start,b.end);if(!x||!y)throw new Error('Interview slots must have valid increasing timestamps.');return x.start<y.end&&y.start<x.end;}
+function validateSlot(slot,{now=new Date(),maxDays=180}={}){const p=parseSlot(slot.start,slot.end);if(!p)return {valid:false,reason:'INVALID_RANGE'};if(p.start<now)return {valid:false,reason:'PAST_START'};if(p.start-now>maxDays*86400000)return {valid:false,reason:'TOO_FAR_AHEAD'};return {valid:true,reason:null};}
+module.exports={parseSlot,overlaps,validateSlot};
