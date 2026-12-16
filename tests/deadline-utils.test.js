@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {parseDate,deadlineStatus}=require('../src/services/deadlineUtils');
+test('rejects malformed calendar dates',()=>{a.equal(parseDate('2027-02-30'),null);a.equal(parseDate('27-02-01'),null);});
+test('calculates remaining days from UTC day boundary',()=>{a.deepEqual(deadlineStatus('2027-01-03',new Date('2027-01-01T18:00:00Z')),{valid:true,expired:false,daysRemaining:2});});
