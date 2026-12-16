@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {normalizeNotificationPreferences,enabledChannels}=require('../src/services/notificationPreferences');
+test('defaults to in-app only',()=>a.deepEqual(normalizeNotificationPreferences(),{inApp:true,email:false}));
+test('returns explicitly enabled channels',()=>a.deepEqual(enabledChannels({inApp:false,email:true}),['email']));
