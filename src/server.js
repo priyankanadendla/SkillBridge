@@ -11,6 +11,7 @@ const { getAdminAnalytics } = require('./services/adminAnalytics');
 const { applicationsToCsv } = require('./services/applicationCsv');
 const { recommendOpportunities } = require('./services/recommendations');
 const { calculateProfileCompletion } = require('./services/profileCompletion');
+const { validateBulkStatusRequest } = require('./services/bulkStatus');
 
 const app = express();
 const PORT = process.env.PORT || 4100;
@@ -219,6 +220,35 @@ app.get('/api/admin/applications', auth, adminOnly, (req,res) => {
   res.json(db.prepare(`SELECT a.*,u.name AS student_name,u.email,o.title,o.company FROM applications a
     JOIN users u ON u.id=a.user_id JOIN opportunities o ON o.id=a.opportunity_id ORDER BY a.applied_at DESC`).all());
 });
+app.patch('/api/admin/applications/bulk-status', auth, adminOnly, (req,res) => {
+  const validation = validateBulkStatusRequest(req.body);
+  if (validation.error) return res.status(400).json({error:validation.error});
+  const { ids, status } = validation;
+  const placeholders = ids.map(() => '?').join(',');
+  try {
+    const updated = db.transaction(() => {
+      const existing = db.prepare(`SELECT id,user_id,status FROM applications WHERE id IN (${placeholders})`).all(...ids);
+      if (existing.length !== ids.length) throw new Error('One or more applications were not found.');
+      const update = db.prepare('UPDATE applications SET status=? WHERE id=?');
+      const history = db.prepare(`INSERT INTO application_status_history(application_id,previous_status,new_status,changed_by)
+        VALUES(?,?,?,?)`);
+      const notification = db.prepare('INSERT INTO notifications(user_id,application_id,title,message) VALUES(?,?,?,?)');
+      let changed = 0;
+      for (const application of existing) {
+        if (application.status === status) continue;
+        update.run(status,application.id);
+        history.run(application.id,application.status,status,req.user.id);
+        notification.run(application.user_id,application.id,'Application status updated',`Your application status changed from ${application.status} to ${status}.`);
+        changed += 1;
+      }
+      return changed;
+    })();
+    res.json({requested:ids.length,changed,status});
+  } catch (error) {
+    res.status(error.message.includes('not found') ? 404 : 400).json({error:error.message});
+  }
+});
+
 app.patch('/api/admin/applications/:id', auth, adminOnly, (req,res) => {
   const allowed = ['Applied','Under Review','Shortlisted','Rejected','Selected'];
   if (!allowed.includes(req.body.status)) return res.status(400).json({error:'Invalid application status.'});
