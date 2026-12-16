@@ -1,0 +1,1 @@
+function build(items=[]){const counts={applied:0,shortlisted:0,interview:0,offered:0,accepted:0,rejected:0};for(const x of items){const s=String(x.status||'').toLowerCase();if(Object.hasOwn(counts,s))counts[s]++;}const total=items.length,placed=counts.accepted;return {total,counts,placed,placementRate:total?Math.round(placed/total*10000)/100:0};}module.exports={build};
