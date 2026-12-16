@@ -7,6 +7,7 @@ const path = require('path');
 const db = require('./db');
 const { securityHeaders, getAllowedOrigins, createRateLimiter } = require('./middleware/security');
 const { parsePagination, paginate } = require('./utils/pagination');
+const { getAdminAnalytics } = require('./services/adminAnalytics');
 
 const app = express();
 const PORT = process.env.PORT || 4100;
@@ -189,6 +190,9 @@ app.get('/api/applications/mine', auth, (req,res) => {
   const rows = db.prepare(`SELECT a.*,o.title,o.company,o.type,o.location,o.deadline FROM applications a
     JOIN opportunities o ON o.id=a.opportunity_id WHERE a.user_id=? ORDER BY a.applied_at DESC`).all(req.user.id);
   res.json(rows);
+});
+app.get('/api/admin/analytics', auth, adminOnly, (req,res) => {
+  res.json(getAdminAnalytics(db));
 });
 app.get('/api/admin/applications', auth, adminOnly, (req,res) => {
   res.json(db.prepare(`SELECT a.*,u.name AS student_name,u.email,o.title,o.company FROM applications a
