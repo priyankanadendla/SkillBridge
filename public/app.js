@@ -2,6 +2,7 @@ const API = '/api';
 let token = localStorage.getItem('sb_token') || '';
 let currentUser = JSON.parse(localStorage.getItem('sb_user') || 'null');
 let opportunities = [];
+let savedOpportunityIds = new Set();
 const $ = s => document.querySelector(s);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function request(path, options={}) {
@@ -24,12 +25,12 @@ function updateAccount() {
   $('#registerOpen')?.addEventListener('click',()=>authModal('register'));
   $('#logoutBtn')?.addEventListener('click',logout);
   $('#mainNav').innerHTML = currentUser
-    ? `<a href="#" data-view="home" class="active">Explore</a><a href="#" data-view="applications">My applications</a><a href="#" data-view="profile">My profile</a>${currentUser.role==='admin'?'<a href="#" data-view="admin">Admin</a>':''}`
+    ? `<a href="#" data-view="home" class="active">Explore</a>${currentUser.role==='student'?'<a href="#" data-view="saved">Saved</a><a href="#" data-view="applications">My applications</a>':''}<a href="#" data-view="profile">My profile</a>${currentUser.role==='admin'?'<a href="#" data-view="admin">Admin</a>':''}`
     : '<a href="#" data-view="home" class="active">Explore</a>';
   bindNav();
 }
 function bindNav(){document.querySelectorAll('[data-view]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();showView(a.dataset.view)}))}
-function logout(){token='';currentUser=null;localStorage.removeItem('sb_token');localStorage.removeItem('sb_user');updateAccount();showView('home');toast('You have logged out.')}
+function logout(){token='';currentUser=null;savedOpportunityIds=new Set();localStorage.removeItem('sb_token');localStorage.removeItem('sb_user');updateAccount();showView('home');toast('You have logged out.')}
 function modal(content, extra=''){ $('#modalRoot').innerHTML=`<div class="modal-backdrop"><div class="modal ${extra}"><button class="modal-close" id="modalClose">×</button>${content}</div></div>`;$('#modalClose').onclick=closeModal;$('.modal-backdrop').addEventListener('click',e=>{if(e.target.classList.contains('modal-backdrop'))closeModal()})}
 function closeModal(){$('#modalRoot').innerHTML=''}
 function authModal(mode) {
@@ -48,10 +49,41 @@ function renderOpportunities(rows) {
   $('#statTotal').textContent=rows.length;
   const grid=$('#opportunityGrid');
   if(!rows.length){grid.innerHTML='<div class="empty">No matching opportunities yet. Try a different search.</div>';return}
-  grid.innerHTML=rows.map(o=>`<article class="job-card"><div class="job-top"><span class="company-mark">${esc(o.company.slice(0,1).toUpperCase())}</span><span class="pill">${esc(o.type)}</span></div><h3>${esc(o.title)}</h3><div class="company">${esc(o.company)}</div><div class="job-meta"><span>⌖ ${esc(o.location)}</span><span>◷ ${esc(o.mode)}</span></div><div class="skills">${esc(o.skills||'Skills not specified')}</div><div class="job-footer"><small>Deadline · ${esc(o.deadline)}</small><button class="text-btn" data-detail="${o.id}">View details ↗</button></div></article>`).join('');
+  grid.innerHTML=rows.map(o=>`<article class="job-card"><div class="job-top"><span class="company-mark">${esc(o.company.slice(0,1).toUpperCase())}</span><span class="pill">${esc(o.type)}</span></div><h3>${esc(o.title)}</h3><div class="company">${esc(o.company)}</div><div class="job-meta"><span>⌖ ${esc(o.location)}</span><span>◷ ${esc(o.mode)}</span></div><div class="skills">${esc(o.skills||'Skills not specified')}</div><div class="job-footer"><small>Deadline · ${esc(o.deadline)}</small><button class="text-btn" data-detail="${o.id}">View details ↗</button>${currentUser?.role==='student'?`<button class="text-btn" data-save="${o.id}">${savedOpportunityIds.has(Number(o.id))?'Saved ✓':'Save +'}</button>`:''}</div></article>`).join('');
   grid.querySelectorAll('[data-detail]').forEach(b=>b.onclick=()=>showOpportunity(Number(b.dataset.detail)));
+  grid.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>toggleSavedOpportunity(Number(b.dataset.save)));
 }
-async function loadOpportunities(){try{opportunities=await request('/opportunities');filterOpportunities()}catch(e){$('#opportunityGrid').innerHTML=`<div class="empty">${esc(e.message)}. Please refresh.</div>`}}
+async function loadSavedOpportunityIds(){
+  if(currentUser?.role!=='student'){savedOpportunityIds=new Set();return}
+  const rows=await request('/saved-opportunities');
+  savedOpportunityIds=new Set(rows.map(row=>Number(row.id)));
+}
+async function loadOpportunities(){try{opportunities=await request('/opportunities');if(currentUser?.role==='student')await loadSavedOpportunityIds();filterOpportunities()}catch(e){$('#opportunityGrid').innerHTML=`<div class="empty">${esc(e.message)}. Please refresh.</div>`}}
+async function toggleSavedOpportunity(opportunityId){
+  if(currentUser?.role!=='student'){toast('Log in with a student account to save opportunities.');return}
+  try{
+    if(savedOpportunityIds.has(opportunityId)){
+      await request(`/saved-opportunities/${opportunityId}`,{method:'DELETE'});
+      savedOpportunityIds.delete(opportunityId);
+      toast('Opportunity removed from saved list.');
+    }else{
+      await request(`/saved-opportunities/${opportunityId}`,{method:'POST'});
+      savedOpportunityIds.add(opportunityId);
+      toast('Opportunity saved.');
+    }
+    if(document.querySelector('#app .dashboard')&&document.querySelector('#mainNav a.active')?.dataset.view==='saved')showSavedOpportunities();
+    else filterOpportunities();
+  }catch(error){toast(error.message)}
+}
+async function showSavedOpportunities(){
+  if(currentUser?.role!=='student'){authModal('login');return}
+  try{
+    const rows=await request('/saved-opportunities');
+    dashboard('Saved opportunities','Keep a shortlist of roles you want to revisit.',`<div class="opportunity-grid">${rows.length?rows.map(o=>`<article class="job-card"><div class="job-top"><span class="company-mark">${esc(o.company.slice(0,1).toUpperCase())}</span><span class="pill">${esc(o.type)}</span></div><h3>${esc(o.title)}</h3><div class="company">${esc(o.company)}</div><div class="job-meta"><span>⌖ ${esc(o.location)}</span><span>◷ ${esc(o.mode)}</span></div><div class="skills">${esc(o.skills||'Skills not specified')}</div><div class="job-footer"><small>Deadline · ${esc(o.deadline)}</small><button class="text-btn" data-detail="${o.id}">View details ↗</button><button class="text-btn" data-save="${o.id}">Remove</button></div></article>`).join(''):'<div class="empty">No saved opportunities yet. Explore roles and select Save to build your shortlist.</div>'}</div>`);
+    document.querySelectorAll('[data-detail]').forEach(button=>button.onclick=()=>showOpportunity(Number(button.dataset.detail)));
+    document.querySelectorAll('[data-save]').forEach(button=>button.onclick=()=>toggleSavedOpportunity(Number(button.dataset.save)));
+  }catch(error){toast(error.message)}
+}
 function filterOpportunities(){const q=($('#searchInput')?.value||'').toLowerCase();const type=$('#typeFilter')?.value||'';renderOpportunities(opportunities.filter(o=>(!type||o.type===type)&&[o.title,o.company,o.skills,o.location].join(' ').toLowerCase().includes(q)))}
 async function showOpportunity(id){
   try{const o=await request(`/opportunities/${id}`);modal(`<span class="pill">${esc(o.type)}</span><h2>${esc(o.title)}</h2><p>${esc(o.company)} · ${esc(o.location)} · ${esc(o.mode)}</p><div class="detail-description">${esc(o.description)}</div><div class="panel"><b style="font-size:12px">Skills</b><p class="subtle">${esc(o.skills||'Not specified')}</p><b style="font-size:12px">Compensation</b><p class="subtle">${esc(o.stipend||'Not specified')}</p><b style="font-size:12px">Application deadline</b><p class="subtle">${esc(o.deadline)}</p></div>${currentUser?.role==='student'?`<form id="applyForm"><div class="field"><label>Short note (optional)</label><textarea name="coverNote" placeholder="Tell the team why you're interested…"></textarea></div><button class="btn btn-primary wide">Apply now</button></form>`:!currentUser?'<button class="btn btn-primary wide" id="loginToApply">Log in to apply</button>': '<p class="subtle">Admin accounts cannot apply to opportunities.</p>'}`, 'detail-modal');
