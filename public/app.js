@@ -62,7 +62,16 @@ async function showOpportunity(id){
 function dashboard(title,subtitle,body){$('#app').innerHTML=`<section class="dashboard"><span class="eyebrow">SKILLBRIDGE WORKSPACE</span><h1>${title}</h1><p class="subtle">${subtitle}</p>${body}</section>`}
 async function showApplications(){
   if(!currentUser){authModal('login');return}
-  try{const rows=await request('/applications/mine');dashboard('My applications','Keep track of every opportunity you have applied for.',`<div class="panel table-wrap">${rows.length?`<table><thead><tr><th>Role</th><th>Company</th><th>Type</th><th>Applied on</th><th>Status</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r.title)}</b></td><td>${esc(r.company)}</td><td>${esc(r.type)}</td><td>${esc(r.applied_at)}</td><td><span class="status">${esc(r.status)}</span></td></tr>`).join('')}</tbody></table>`:'<div class="empty">No applications yet. Explore opportunities and apply when you find a good fit.</div>'}</div>`)}catch(e){toast(e.message)}
+  try{const rows=await request('/applications/mine');dashboard('My applications','Keep track of every opportunity you have applied for.',`<div class="panel table-wrap">${rows.length?`<table><thead><tr><th>Role</th><th>Company</th><th>Type</th><th>Applied on</th><th>Status</th><th>History</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r.title)}</b></td><td>${esc(r.company)}</td><td>${esc(r.type)}</td><td>${esc(r.applied_at)}</td><td><span class="status">${esc(r.status)}</span></td><td><button class="text-btn" data-history="${r.id}">View timeline</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">No applications yet. Explore opportunities and apply when you find a good fit.</div>'}</div>`);
+    document.querySelectorAll('[data-history]').forEach(button=>button.addEventListener('click',()=>showApplicationHistory(Number(button.dataset.history))));
+  }catch(e){toast(e.message)}
+}
+async function showApplicationHistory(applicationId){
+  try{
+    const history=await request(`/applications/${applicationId}/history`);
+    const content=history.length?history.map(event=>`<div class="panel" style="margin:12px 0"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>${event.previous_status?esc(event.previous_status)+' → ':''}${esc(event.new_status)}</b><small>${esc(event.changed_at)}</small></div><p class="subtle">${esc(event.note||'Status updated')}</p><small>Updated by ${esc(event.changed_by_name||'System')}</small></div>`).join(''):'<div class="empty">No status history is available.</div>';
+    modal(`<h2>Application timeline</h2><p>Review each recorded update to this application.</p><div>${content}</div>`,'detail-modal');
+  }catch(error){toast(error.message)}
 }
 async function showProfile(){
   if(!currentUser){authModal('login');return}
