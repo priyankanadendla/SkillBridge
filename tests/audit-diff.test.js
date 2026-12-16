@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {diffApplication,buildAuditRecord}=require('../src/services/auditDiff');
+test('records only changed fields',()=>a.deepEqual(diffApplication({status:'Applied',cover_note:'a'},{status:'Selected',cover_note:'a'}),[{field:'status',oldValue:'Applied',newValue:'Selected'}]));
+test('builds typed audit metadata',()=>a.equal(buildAuditRecord({entityId:4,actorId:2,action:'update'}).entityType,'application'));
