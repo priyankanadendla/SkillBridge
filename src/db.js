@@ -43,6 +43,17 @@ CREATE TABLE IF NOT EXISTS applications (
   applied_at TEXT DEFAULT CURRENT_TIMESTAMP,
   UNIQUE(user_id, opportunity_id)
 );
+CREATE TABLE IF NOT EXISTS application_status_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  application_id INTEGER NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+  previous_status TEXT,
+  new_status TEXT NOT NULL CHECK(new_status IN ('Applied','Under Review','Shortlisted','Rejected','Selected')),
+  changed_by_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  note TEXT NOT NULL DEFAULT '',
+  changed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_application_status_history_application
+  ON application_status_history(application_id, changed_at, id);
 CREATE TABLE IF NOT EXISTS saved_opportunities (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
