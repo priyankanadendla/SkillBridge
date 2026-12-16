@@ -1,0 +1,1 @@
+function evaluateExpiry(expiresAt,now=new Date()){const expiry=new Date(expiresAt),current=new Date(now);if(isNaN(expiry))throw Error('valid expiry date required');return {expiresAt:expiry.toISOString(),expired:expiry<=current,daysRemaining:Math.max(0,Math.ceil((expiry-current)/86400000))};}module.exports={evaluateExpiry};
