@@ -218,6 +218,49 @@ app.get('/api/applications/mine', auth, (req,res) => {
   res.json(rows);
 });
 
+
+// Student Career Center APIs; all student-owned records are filtered by req.user.id.
+app.get('/api/student/career-center',auth,requireStudent,(req,res)=>{
+ const {buildCareerCenter}=require('./services/careerCenter');
+ const profile=db.prepare('SELECT id,name,email,department,graduation_year,skills FROM users WHERE id=?').get(req.user.id);
+ const opportunities=db.prepare("SELECT id,title,company,type,location,mode,description,skills,deadline FROM opportunities WHERE deadline>=date('now') ORDER BY created_at DESC").all();
+ const goals=db.prepare('SELECT * FROM career_goals WHERE user_id=? ORDER BY target_date ASC').all(req.user.id);
+ const tasks=db.prepare('SELECT * FROM learning_tasks WHERE user_id=? ORDER BY due_date IS NULL,due_date ASC,id DESC').all(req.user.id);
+ const sessions=db.prepare('SELECT id,role,topic,duration_minutes,score,practiced_at FROM interview_practice_sessions WHERE user_id=? ORDER BY practiced_at DESC LIMIT 20').all(req.user.id);
+ const applicationCount=db.prepare('SELECT COUNT(*) AS total FROM applications WHERE user_id=?').get(req.user.id).total;
+ res.json(buildCareerCenter({profile,opportunities,goals,tasks,sessions,activity:{applicationCount}}));
+});
+app.get('/api/student/career-goals',auth,requireStudent,(req,res)=>res.json(db.prepare('SELECT * FROM career_goals WHERE user_id=? ORDER BY target_date ASC,id DESC').all(req.user.id)));
+app.post('/api/student/career-goals',auth,requireStudent,(req,res)=>{
+ try{const {validateGoal}=require('./services/careerCenter'),goal=validateGoal(req.body),result=db.prepare('INSERT INTO career_goals(user_id,title,target_role,target_date,status) VALUES(?,?,?,?,?)').run(req.user.id,goal.title,goal.target_role,goal.target_date,goal.status);res.status(201).json(db.prepare('SELECT * FROM career_goals WHERE id=? AND user_id=?').get(result.lastInsertRowid,req.user.id));}
+ catch(error){res.status(400).json({error:error.message});}
+});
+app.patch('/api/student/career-goals/:id',auth,requireStudent,(req,res)=>{
+ const id=Number(req.params.id);if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:'A valid goal ID is required.'});
+ const current=db.prepare('SELECT * FROM career_goals WHERE id=? AND user_id=?').get(id,req.user.id);if(!current)return res.status(404).json({error:'Career goal not found.'});
+ try{const {validateGoal}=require('./services/careerCenter'),goal=validateGoal({...current,...req.body,targetRole:req.body.targetRole??req.body.target_role??current.target_role,targetDate:req.body.targetDate??req.body.target_date??current.target_date});db.prepare('UPDATE career_goals SET title=?,target_role=?,target_date=?,status=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=?').run(goal.title,goal.target_role,goal.target_date,goal.status,id,req.user.id);res.json(db.prepare('SELECT * FROM career_goals WHERE id=? AND user_id=?').get(id,req.user.id));}
+ catch(error){res.status(400).json({error:error.message});}
+});
+app.delete('/api/student/career-goals/:id',auth,requireStudent,(req,res)=>{const id=Number(req.params.id);if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:'A valid goal ID is required.'});const result=db.prepare('DELETE FROM career_goals WHERE id=? AND user_id=?').run(id,req.user.id);if(!result.changes)return res.status(404).json({error:'Career goal not found.'});res.json({deleted:true,id});});
+app.get('/api/student/learning-tasks',auth,requireStudent,(req,res)=>res.json(db.prepare('SELECT * FROM learning_tasks WHERE user_id=? ORDER BY due_date IS NULL,due_date ASC,id DESC').all(req.user.id)));
+app.post('/api/student/learning-tasks',auth,requireStudent,(req,res)=>{
+ const title=String(req.body.title||'').trim(),category=String(req.body.category||'practice').toLowerCase(),hours=Number(req.body.estimatedHours||0),goalId=req.body.goalId?Number(req.body.goalId):null,dueDate=req.body.dueDate?String(req.body.dueDate):null;
+ if(!title||title.length>160)return res.status(400).json({error:'Task title is required and must be 160 characters or fewer.'});
+ if(!['foundation','practice','project','application','interview'].includes(category))return res.status(400).json({error:'Choose a valid task category.'});
+ if(!Number.isFinite(hours)||hours<0||hours>500)return res.status(400).json({error:'Estimated hours must be between 0 and 500.'});
+ if(dueDate&&!/^\d{4}-\d{2}-\d{2}$/.test(dueDate))return res.status(400).json({error:'Due date must use YYYY-MM-DD format.'});
+ if(goalId!==null&&(!Number.isSafeInteger(goalId)||!db.prepare('SELECT id FROM career_goals WHERE id=? AND user_id=?').get(goalId,req.user.id)))return res.status(404).json({error:'Career goal not found.'});
+ const result=db.prepare('INSERT INTO learning_tasks(user_id,goal_id,title,category,estimated_hours,due_date) VALUES(?,?,?,?,?,?)').run(req.user.id,goalId,title,category,hours,dueDate);res.status(201).json(db.prepare('SELECT * FROM learning_tasks WHERE id=? AND user_id=?').get(result.lastInsertRowid,req.user.id));
+});
+app.patch('/api/student/learning-tasks/:id',auth,requireStudent,(req,res)=>{
+ const id=Number(req.params.id);if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:'A valid task ID is required.'});const task=db.prepare('SELECT * FROM learning_tasks WHERE id=? AND user_id=?').get(id,req.user.id);if(!task)return res.status(404).json({error:'Learning task not found.'});const status=String(req.body.status||task.status);if(!['not_started','in_progress','completed'].includes(status))return res.status(400).json({error:'Choose a valid task status.'});db.prepare('UPDATE learning_tasks SET status=?,completed_at=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=?').run(status,status==='completed'?(task.completed_at||new Date().toISOString()):null,id,req.user.id);res.json(db.prepare('SELECT * FROM learning_tasks WHERE id=? AND user_id=?').get(id,req.user.id));
+});
+app.post('/api/student/interview-practice',auth,requireStudent,(req,res)=>{
+ try{const {scorePractice}=require('./services/careerCenter'),scored=scorePractice(req.body),role=String(req.body.role||'General interview').trim(),topic=String(req.body.topic||'general').toLowerCase(),duration=Number(req.body.durationMinutes||30);if(!role||role.length>120)throw new Error('Role is required and must be 120 characters or fewer.');if(!['general','technical','behavioral'].includes(topic))throw new Error('Choose a valid interview topic.');if(!Number.isInteger(duration)||duration<1||duration>240)throw new Error('Duration must be between 1 and 240 minutes.');const result=db.prepare('INSERT INTO interview_practice_sessions(user_id,role,topic,duration_minutes,clarity,relevance,structure,confidence,score,notes) VALUES(?,?,?,?,?,?,?,?,?,?)').run(req.user.id,role,topic,duration,scored.scores.clarity,scored.scores.relevance,scored.scores.structure,scored.scores.confidence,scored.average,String(req.body.notes||'').trim().slice(0,1000));res.status(201).json({id:result.lastInsertRowid,...scored,role,topic,durationMinutes:duration});}
+ catch(error){res.status(400).json({error:error.message});}
+});
+app.get('/api/student/interview-practice',auth,requireStudent,(req,res)=>res.json(db.prepare('SELECT id,role,topic,duration_minutes,clarity,relevance,structure,confidence,score,notes,practiced_at FROM interview_practice_sessions WHERE user_id=? ORDER BY practiced_at DESC LIMIT 50').all(req.user.id)));
+
 app.get('/api/admin/analytics', auth, adminOnly, (req, res) => {
   const { calculatePlacementStatistics } = require('./services/placementStatistics');
   const records = db.prepare(`SELECT a.id, a.user_id, a.opportunity_id, a.status, a.applied_at,

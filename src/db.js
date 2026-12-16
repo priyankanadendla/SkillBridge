@@ -66,4 +66,11 @@ CREATE TABLE IF NOT EXISTS saved_opportunities (
 CREATE INDEX IF NOT EXISTS idx_saved_opportunities_user
   ON saved_opportunities(user_id, saved_at DESC);
 
+CREATE TABLE IF NOT EXISTS career_goals (id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,title TEXT NOT NULL,target_role TEXT NOT NULL,target_date TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','completed','paused','cancelled')),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS idx_career_goals_user_status ON career_goals(user_id,status,target_date);
+CREATE TABLE IF NOT EXISTS learning_tasks (id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,goal_id INTEGER REFERENCES career_goals(id) ON DELETE SET NULL,title TEXT NOT NULL,category TEXT NOT NULL DEFAULT 'practice',estimated_hours REAL NOT NULL DEFAULT 0 CHECK(estimated_hours>=0),status TEXT NOT NULL DEFAULT 'not_started' CHECK(status IN ('not_started','in_progress','completed')),due_date TEXT,completed_at TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS idx_learning_tasks_user_status ON learning_tasks(user_id,status,due_date);
+CREATE TABLE IF NOT EXISTS interview_practice_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,role TEXT NOT NULL,topic TEXT NOT NULL,duration_minutes INTEGER NOT NULL CHECK(duration_minutes BETWEEN 1 AND 240),clarity INTEGER NOT NULL CHECK(clarity BETWEEN 1 AND 5),relevance INTEGER NOT NULL CHECK(relevance BETWEEN 1 AND 5),structure INTEGER NOT NULL CHECK(structure BETWEEN 1 AND 5),confidence INTEGER NOT NULL CHECK(confidence BETWEEN 1 AND 5),score REAL NOT NULL,notes TEXT NOT NULL DEFAULT '',practiced_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS idx_interview_practice_user_date ON interview_practice_sessions(user_id,practiced_at DESC);
+
 module.exports = db;

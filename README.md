@@ -103,3 +103,18 @@ SkillBridge/
 - This is a learning/portfolio starter, not a production deployment. Change the demo admin password and JWT secret before deploying.
 - SQLite is a local file database; no separate database server is needed.
 - `better-sqlite3` uses a native module. On supported Node.js versions, npm normally downloads a prebuilt binary. If installation reports a native build error, use the current Node.js LTS release and retry `npm install`.
+
+
+## Student Career Center
+The authenticated career center provides weighted readiness scoring, explainable skill-based opportunity matching, a role-gap learning roadmap, resume checklist feedback, personal career goals and interview practice history. Student records are scoped to the authenticated account.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | \`/api/student/career-center\` | Readiness, matches, goals and learning progress |
+| GET / POST | \`/api/student/career-goals\` | List or create career goals |
+| PATCH / DELETE | \`/api/student/career-goals/:id\` | Update or delete an owned goal |
+| GET / POST | \`/api/student/learning-tasks\` | List or create learning tasks |
+| PATCH | \`/api/student/learning-tasks/:id\` | Update learning task progress |
+| GET / POST | \`/api/student/interview-practice\` | List or record interview practice |
+
+Matching is a transparent heuristic, not a hiring prediction. Resume feedback is a checklist and does not guarantee ATS performance.
