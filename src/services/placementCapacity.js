@@ -3,7 +3,9 @@ function nonNegativeInteger(value, field) {
   if (!Number.isInteger(number) || number < 0) throw new RangeError(field + " must be a non-negative integer");
   return number;
 }
-function calculateCapacity({ seats, applications, shortlisted = 0, offers = 0 } = {}) {
+function calculateCapacity(input = {}) {
+  const { seats, applications, offers = 0 } = input;
+  const shortlisted = input.shortlisted == null ? offers : input.shortlisted;
   const values = {
     seats: nonNegativeInteger(seats, "seats"),
     applications: nonNegativeInteger(applications, "applications"),

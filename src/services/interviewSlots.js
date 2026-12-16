@@ -14,8 +14,8 @@ function validateSlot(slot, { now = new Date(), maxDays = 180, minimumMinutes = 
   const current = new Date(now);
   if (!Number.isFinite(current.getTime())) return { valid: false, reason: "INVALID_NOW" };
   if (parsed.start < current) return { valid: false, reason: "PAST_START" };
-  if (parsed.start - current > maxDays * 86400000) return { valid: false, reason: "TOO_FAR_AHEAD" };
   if (parsed.durationMinutes < minimumMinutes || parsed.durationMinutes > maximumMinutes) return { valid: false, reason: "INVALID_DURATION" };
+  if (parsed.start - current > maxDays * 86400000) return { valid: false, reason: "TOO_FAR_AHEAD" };
   return { valid: true, reason: null, durationMinutes: parsed.durationMinutes };
 }
 function findSlotConflicts(candidate, existing = []) {

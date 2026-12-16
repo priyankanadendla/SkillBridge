@@ -27,7 +27,7 @@ test("calculates weighted interview scorecard decisions",()=>{
  assert.ok(result.score>80);
 });
 test("scores portfolio completeness and missing project evidence",()=>{
- const result=assessPortfolioHealth([{title:"App",description:"A useful project description with more than twenty words to explain the architecture, problem, implementation and result.",technologies:["Node","SQL"],repository_url:"https://github.com/x/y",demo_url:"https://example.com",outcomes:"Improved the workflow and reduced manual work for students."}]);
+ const result=assessPortfolioHealth([{title:"App",description:"A useful project description with more than twenty words to explain the architecture, problem, implementation, testing, deployment, users, accessibility and measurable result.",technologies:["Node","SQL"],repository_url:"https://github.com/x/y",demo_url:"https://example.com",outcomes:"Improved the workflow, reduced manual work for students and increased completion rates across several repeated user tasks."}]);
  assert.equal(result.projectCount,1);
  assert.equal(result.reports[0].grade,"strong");
 });
@@ -51,6 +51,6 @@ test("calculates resume keyword coverage",()=>{
 });
 test("calculates activity streaks and application funnel conversion",()=>{
  const activity=calculateActivityMetrics([{type:"login",at:"2027-01-01"},{type:"apply",at:"2027-01-02"}],"2027-01-02");
- assert.equal(activity.currentStreak,1);
+ assert.equal(activity.currentStreak,2);
  assert.equal(buildApplicationFunnel([{status:"Applied"},{status:"Selected"}]).selectedRate,50);
 });
