@@ -181,6 +181,29 @@ app.get('/api/admin/analytics', auth, adminOnly, (req, res) => {
   res.json(calculatePlacementStatistics(records, opportunities));
 });
 
+
+app.get('/api/admin/analytics/export', auth, adminOnly, (req, res) => {
+  const { toCsv } = require('./services/csvSafety');
+  const rows = db.prepare(`SELECT o.company, o.title AS opportunity, o.type,
+    COUNT(a.id) AS applications,
+    SUM(CASE WHEN LOWER(a.status) = 'selected' THEN 1 ELSE 0 END) AS selected,
+    SUM(CASE WHEN LOWER(a.status) = 'rejected' THEN 1 ELSE 0 END) AS rejected
+    FROM opportunities o LEFT JOIN applications a ON a.opportunity_id = o.id
+    GROUP BY o.id, o.company, o.title, o.type
+    ORDER BY applications DESC, o.company ASC`).all();
+  const columns = [
+    { label: 'Company', key: 'company' },
+    { label: 'Opportunity', key: 'opportunity' },
+    { label: 'Type', key: 'type' },
+    { label: 'Applications', key: 'applications' },
+    { label: 'Selected', key: 'selected' },
+    { label: 'Rejected', key: 'rejected' }
+  ];
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="skillbridge-placement-summary.csv"');
+  res.send(toCsv(rows, columns));
+});
+
 app.get('/api/admin/applications', auth, adminOnly, (req,res) => {
   res.json(db.prepare(`SELECT a.*,u.name AS student_name,u.email,o.title,o.company FROM applications a
     JOIN users u ON u.id=a.user_id JOIN opportunities o ON o.id=a.opportunity_id ORDER BY a.applied_at DESC`).all());
