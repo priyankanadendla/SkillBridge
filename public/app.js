@@ -1,0 +1,96 @@
+const API = '/api';
+let token = localStorage.getItem('sb_token') || '';
+let currentUser = JSON.parse(localStorage.getItem('sb_user') || 'null');
+let opportunities = [];
+const $ = s => document.querySelector(s);
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function request(path, options={}) {
+  const headers = {'Content-Type':'application/json', ...(options.headers||{})};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const response = await fetch(API+path,{...options,headers});
+  const data = await response.json().catch(()=>({}));
+  if (!response.ok) throw new Error(data.error || 'Something went wrong.');
+  return data;
+}
+function toast(message) {
+  const el=$('#toast'); el.textContent=message; el.classList.add('show');
+  clearTimeout(window.toastTimer); window.toastTimer=setTimeout(()=>el.classList.remove('show'),2800);
+}
+function updateAccount() {
+  const area=$('#accountArea');
+  if (!currentUser) area.innerHTML='<button class="btn btn-outline" id="loginOpen">Log in</button><button class="btn btn-primary" id="registerOpen">Get started</button>';
+  else area.innerHTML=`<span style="align-self:center;font-size:11px;color:#718078">Hi, ${esc(currentUser.name.split(' ')[0])}</span><button class="btn btn-outline" id="logoutBtn">Log out</button>`;
+  $('#loginOpen')?.addEventListener('click',()=>authModal('login'));
+  $('#registerOpen')?.addEventListener('click',()=>authModal('register'));
+  $('#logoutBtn')?.addEventListener('click',logout);
+  $('#mainNav').innerHTML = currentUser
+    ? `<a href="#" data-view="home" class="active">Explore</a><a href="#" data-view="applications">My applications</a><a href="#" data-view="profile">My profile</a>${currentUser.role==='admin'?'<a href="#" data-view="admin">Admin</a>':''}`
+    : '<a href="#" data-view="home" class="active">Explore</a>';
+  bindNav();
+}
+function bindNav(){document.querySelectorAll('[data-view]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();showView(a.dataset.view)}))}
+function logout(){token='';currentUser=null;localStorage.removeItem('sb_token');localStorage.removeItem('sb_user');updateAccount();showView('home');toast('You have logged out.')}
+function modal(content, extra=''){ $('#modalRoot').innerHTML=`<div class="modal-backdrop"><div class="modal ${extra}"><button class="modal-close" id="modalClose">×</button>${content}</div></div>`;$('#modalClose').onclick=closeModal;$('.modal-backdrop').addEventListener('click',e=>{if(e.target.classList.contains('modal-backdrop'))closeModal()})}
+function closeModal(){$('#modalRoot').innerHTML=''}
+function authModal(mode) {
+  const register=mode==='register';
+  modal(`<h2>${register?'Create your account':'Welcome back'}</h2><p>${register?'Set up your student profile and start exploring.':'Log in to manage your career journey.'}</p>
+  <form id="authForm">${register?`<div class="field"><label>Full name</label><input name="name" required placeholder="Your name"></div>`:''}
+  <div class="field"><label>Email address</label><input name="email" type="email" required placeholder="you@example.com"></div>
+  <div class="field"><label>Password</label><input name="password" type="password" minlength="8" required placeholder="At least 8 characters"></div>
+  ${register?`<div class="form-row"><div class="field"><label>Department</label><input name="department" placeholder="Information Technology"></div><div class="field"><label>Graduation year</label><input name="graduationYear" type="number" value="2027"></div></div><div class="field"><label>Skills (comma separated)</label><input name="skills" placeholder="Java, SQL, HTML"></div>`:''}
+  <button class="btn btn-primary wide">${register?'Create account':'Log in'}</button></form>
+  <div class="switch-copy">${register?'Already have an account?':'New to SkillBridge?'} <button id="switchAuth">${register?'Log in':'Create an account'}</button></div>`);
+  $('#switchAuth').onclick=()=>authModal(register?'login':'register');
+  $('#authForm').onsubmit=async e=>{e.preventDefault();const body=Object.fromEntries(new FormData(e.target).entries());try{const data=await request(`/auth/${register?'register':'login'}`,{method:'POST',body:JSON.stringify(body)});token=data.token;currentUser=data.user;localStorage.setItem('sb_token',token);localStorage.setItem('sb_user',JSON.stringify(currentUser));closeModal();updateAccount();toast(register?'Account created successfully.':'Welcome back!');showView('home')}catch(err){toast(err.message)}};
+}
+function renderOpportunities(rows) {
+  $('#statTotal').textContent=rows.length;
+  const grid=$('#opportunityGrid');
+  if(!rows.length){grid.innerHTML='<div class="empty">No matching opportunities yet. Try a different search.</div>';return}
+  grid.innerHTML=rows.map(o=>`<article class="job-card"><div class="job-top"><span class="company-mark">${esc(o.company.slice(0,1).toUpperCase())}</span><span class="pill">${esc(o.type)}</span></div><h3>${esc(o.title)}</h3><div class="company">${esc(o.company)}</div><div class="job-meta"><span>⌖ ${esc(o.location)}</span><span>◷ ${esc(o.mode)}</span></div><div class="skills">${esc(o.skills||'Skills not specified')}</div><div class="job-footer"><small>Deadline · ${esc(o.deadline)}</small><button class="text-btn" data-detail="${o.id}">View details ↗</button></div></article>`).join('');
+  grid.querySelectorAll('[data-detail]').forEach(b=>b.onclick=()=>showOpportunity(Number(b.dataset.detail)));
+}
+async function loadOpportunities(){try{opportunities=await request('/opportunities');filterOpportunities()}catch(e){$('#opportunityGrid').innerHTML=`<div class="empty">${esc(e.message)}. Please refresh.</div>`}}
+function filterOpportunities(){const q=($('#searchInput')?.value||'').toLowerCase();const type=$('#typeFilter')?.value||'';renderOpportunities(opportunities.filter(o=>(!type||o.type===type)&&[o.title,o.company,o.skills,o.location].join(' ').toLowerCase().includes(q)))}
+async function showOpportunity(id){
+  try{const o=await request(`/opportunities/${id}`);modal(`<span class="pill">${esc(o.type)}</span><h2>${esc(o.title)}</h2><p>${esc(o.company)} · ${esc(o.location)} · ${esc(o.mode)}</p><div class="detail-description">${esc(o.description)}</div><div class="panel"><b style="font-size:12px">Skills</b><p class="subtle">${esc(o.skills||'Not specified')}</p><b style="font-size:12px">Compensation</b><p class="subtle">${esc(o.stipend||'Not specified')}</p><b style="font-size:12px">Application deadline</b><p class="subtle">${esc(o.deadline)}</p></div>${currentUser?.role==='student'?`<form id="applyForm"><div class="field"><label>Short note (optional)</label><textarea name="coverNote" placeholder="Tell the team why you're interested…"></textarea></div><button class="btn btn-primary wide">Apply now</button></form>`:!currentUser?'<button class="btn btn-primary wide" id="loginToApply">Log in to apply</button>': '<p class="subtle">Admin accounts cannot apply to opportunities.</p>'}`, 'detail-modal');
+    $('#applyForm')?.addEventListener('submit',async e=>{e.preventDefault();try{await request('/applications',{method:'POST',body:JSON.stringify({opportunityId:id,coverNote:new FormData(e.target).get('coverNote')})});closeModal();toast('Application submitted!');showView('applications')}catch(err){toast(err.message)}});
+    $('#loginToApply')?.addEventListener('click',()=>authModal('login'));
+  }catch(e){toast(e.message)}
+}
+function dashboard(title,subtitle,body){$('#app').innerHTML=`<section class="dashboard"><span class="eyebrow">SKILLBRIDGE WORKSPACE</span><h1>${title}</h1><p class="subtle">${subtitle}</p>${body}</section>`}
+async function showApplications(){
+  if(!currentUser){authModal('login');return}
+  try{const rows=await request('/applications/mine');dashboard('My applications','Keep track of every opportunity you have applied for.',`<div class="panel table-wrap">${rows.length?`<table><thead><tr><th>Role</th><th>Company</th><th>Type</th><th>Applied on</th><th>Status</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r.title)}</b></td><td>${esc(r.company)}</td><td>${esc(r.type)}</td><td>${esc(r.applied_at)}</td><td><span class="status">${esc(r.status)}</span></td></tr>`).join('')}</tbody></table>`:'<div class="empty">No applications yet. Explore opportunities and apply when you find a good fit.</div>'}</div>`)}catch(e){toast(e.message)}
+}
+async function showProfile(){
+  if(!currentUser){authModal('login');return}
+  try{const u=await request('/profile');dashboard('My profile','Keep your information and skills up to date.',`<div class="panel" style="max-width:650px"><form id="profileForm"><div class="field"><label>Full name</label><input name="name" required value="${esc(u.name)}"></div><div class="field"><label>Email</label><input value="${esc(u.email)}" disabled></div><div class="form-row"><div class="field"><label>Department</label><input name="department" value="${esc(u.department)}"></div><div class="field"><label>Graduation year</label><input name="graduationYear" type="number" value="${esc(u.graduation_year)}"></div></div><div class="field"><label>Skills (comma separated)</label><textarea name="skills">${esc(u.skills)}</textarea></div><button class="btn btn-primary">Save profile</button></form></div>`);$('#profileForm').onsubmit=async e=>{e.preventDefault();try{const body=Object.fromEntries(new FormData(e.target).entries());const updated=await request('/profile',{method:'PUT',body:JSON.stringify(body)});currentUser={...currentUser,...updated};localStorage.setItem('sb_user',JSON.stringify(currentUser));updateAccount();toast('Profile updated.')}catch(err){toast(err.message)}}}catch(e){toast(e.message)}
+}
+async function showAdmin(){
+  if(currentUser?.role!=='admin'){authModal('login');return}
+  try{const [apps,ops]=await Promise.all([request('/admin/applications'),request('/opportunities')]);dashboard('Admin dashboard','Manage listings and review student applications.',`
+  <div class="admin-actions"><button class="btn btn-primary" id="addOpportunity">+ Add opportunity</button></div>
+  <div class="panel"><h3 style="font:700 16px Manrope">Opportunities (${ops.length})</h3><div class="table-wrap"><table><thead><tr><th>Role</th><th>Company</th><th>Type</th><th>Deadline</th><th>Action</th></tr></thead><tbody>${ops.map(o=>`<tr><td>${esc(o.title)}</td><td>${esc(o.company)}</td><td>${esc(o.type)}</td><td>${esc(o.deadline)}</td><td><button class="text-btn" data-delete="${o.id}">Delete</button></td></tr>`).join('')}</tbody></table></div></div>
+  <div class="panel"><h3 style="font:700 16px Manrope">Student applications (${apps.length})</h3><div class="table-wrap">${apps.length?`<table><thead><tr><th>Student</th><th>Opportunity</th><th>Applied</th><th>Status</th></tr></thead><tbody>${apps.map(a=>`<tr><td>${esc(a.student_name)}<br><small>${esc(a.email)}</small></td><td>${esc(a.title)}</td><td>${esc(a.applied_at)}</td><td><select data-status="${a.id}">${['Applied','Under Review','Shortlisted','Rejected','Selected'].map(s=>`<option ${s===a.status?'selected':''}>${s}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table>`:'<div class="empty">No applications received yet.</div>'}</div></div>`);
+  $('#addOpportunity').onclick=()=>opportunityForm();
+  document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(confirm('Delete this opportunity and its applications?'))try{await request(`/opportunities/${b.dataset.delete}`,{method:'DELETE'});toast('Opportunity deleted.');showAdmin()}catch(e){toast(e.message)}});
+  document.querySelectorAll('[data-status]').forEach(s=>s.onchange=async()=>{try{await request(`/admin/applications/${s.dataset.status}`,{method:'PATCH',body:JSON.stringify({status:s.value})});toast('Application status updated.')}catch(e){toast(e.message)}});
+  }catch(e){toast(e.message)}
+}
+function opportunityForm(){
+  modal(`<h2>Add an opportunity</h2><p>Publish a job or internship for students.</p><form id="opportunityForm">
+  <div class="field"><label>Role title</label><input name="title" required></div><div class="field"><label>Company</label><input name="company" required></div>
+  <div class="form-row"><div class="field"><label>Type</label><select name="type"><option>Internship</option><option>Job</option></select></div><div class="field"><label>Work mode</label><select name="mode"><option>Hybrid</option><option>Remote</option><option>On-site</option></select></div></div>
+  <div class="field"><label>Location</label><input name="location" required></div><div class="field"><label>Description</label><textarea name="description" required></textarea></div>
+  <div class="field"><label>Skills</label><input name="skills"></div><div class="form-row"><div class="field"><label>Stipend / salary</label><input name="stipend"></div><div class="field"><label>Deadline</label><input name="deadline" type="date" required></div></div><button class="btn btn-primary wide">Publish opportunity</button></form>`);
+  $('#opportunityForm').onsubmit=async e=>{e.preventDefault();try{await request('/opportunities',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(e.target).entries()))});closeModal();toast('Opportunity published.');showAdmin()}catch(err){toast(err.message)}};
+}
+function showView(view){document.querySelectorAll('#mainNav a').forEach(a=>a.classList.toggle('active',a.dataset.view===view));if(view==='home'){$('#app').innerHTML=document.querySelector('#homeTemplate')?.innerHTML||homeMarkup;$('#searchInput').addEventListener('input',filterOpportunities);$('#typeFilter').addEventListener('change',filterOpportunities);renderOpportunities(opportunities)}else if(view==='applications')showApplications();else if(view==='profile')showProfile();else if(view==='admin')showAdmin()}
+const homeMarkup = `<section class="hero"><div class="hero-copy"><span class="eyebrow"><span class="dot"></span> YOUR NEXT CHAPTER STARTS HERE</span><h1>Build your future.<br><span>One opportunity</span> at a time.</h1><p>Discover internships and early-career roles, showcase your skills, and keep every application moving forward.</p><a href="#opportunities" class="btn btn-primary hero-btn">Explore opportunities <span>↗</span></a><div class="trust-row"><div class="avatars"><i>P</i><i>A</i><i>R</i><i>+</i></div><span>Made for students ready to grow</span></div></div><div class="hero-art"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="float-card card-top"><span class="mini-icon">✦</span><div><b>New opportunity</b><small>Frontend Intern · Remote</small></div><span class="new-tag">NEW</span></div><div class="profile-visual"><div class="profile-head"></div><div class="profile-body"></div><div class="spark spark-one">✦</div><div class="spark spark-two">✧</div></div><div class="float-card card-bottom"><span class="check-icon">✓</span><div><b>Application sent</b><small>Your next step is closer</small></div></div></div></section><section class="stats"><div><b id="statTotal">—</b><span>Open opportunities</span></div><div><b>01</b><span>One place to get started</span></div><div><b>24/7</b><span>Your career dashboard</span></div></section><section class="section" id="opportunities"><div class="section-heading"><div><span class="eyebrow">FIND YOUR FIT</span><h2>Explore opportunities</h2><p>Roles that help turn what you know into what you can do.</p></div><div class="filters"><input id="searchInput" type="search" placeholder="Search role, company, skill…"><select id="typeFilter"><option value="">All opportunities</option><option>Job</option><option>Internship</option></select></div></div><div id="opportunityGrid" class="opportunity-grid"></div></section><footer><a class="brand" href="#"><span class="brand-mark">S</span> skillbridge</a><span>Find your path. Make your move.</span><span>© 2026 SkillBridge</span></footer>`;
+async function init(){
+  try{const health=await fetch(API+'/health');if(!health.ok)throw new Error();}catch{$('#opportunityGrid').innerHTML='<div class="empty">Backend is not running. Start the server with <b>npm start</b>.</div>';return}
+  updateAccount();$('#searchInput').addEventListener('input',filterOpportunities);$('#typeFilter').addEventListener('change',filterOpportunities);await loadOpportunities();
+}
+bindNav();init();

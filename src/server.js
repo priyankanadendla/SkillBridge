@@ -1,0 +1,173 @@
+require('dotenv').config();
+const express = require('express');
+const cors = require('cors');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const path = require('path');
+const db = require('./db');
+
+const app = express();
+const PORT = process.env.PORT || 4100;
+const SECRET = process.env.JWT_SECRET || 'skillbridge-local-development-secret-change-me';
+app.use(cors());
+app.use(express.json({ limit: '1mb' }));
+app.use(express.static(path.join(__dirname, '..', 'public')));
+
+function auth(req, res, next) {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+  try {
+    if (!token) throw new Error('Missing token');
+    req.user = jwt.verify(token, SECRET);
+    next();
+  } catch {
+    res.status(401).json({ error: 'Please log in to continue.' });
+  }
+}
+function adminOnly(req, res, next) {
+  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admin access required.' });
+  next();
+}
+function cleanOpportunity(body) {
+  const fields = ['title','company','type','location','mode','description','skills','stipend','deadline'];
+  const out = {};
+  for (const key of fields) out[key] = String(body[key] ?? '').trim();
+  if (!out.title || !out.company || !out.location || !out.description || !out.deadline) {
+    throw new Error('Please fill all required opportunity fields.');
+  }
+  if (!['Job','Internship'].includes(out.type)) throw new Error('Type must be Job or Internship.');
+  if (!['On-site','Hybrid','Remote'].includes(out.mode)) throw new Error('Choose a valid work mode.');
+  return out;
+}
+
+function seed() {
+  const count = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
+  if (count === 0) {
+    const hash = bcrypt.hashSync('Admin@123', 10);
+    db.prepare(`INSERT INTO users(name,email,password_hash,role,department,graduation_year,skills)
+      VALUES(?,?,?,?,?,?,?)`).run('SkillBridge Admin','admin@skillbridge.local',hash,'admin','Administration',2027,'Management');
+  }
+  const oppCount = db.prepare('SELECT COUNT(*) AS n FROM opportunities').get().n;
+  if (oppCount === 0) {
+    const admin = db.prepare("SELECT id FROM users WHERE role='admin' LIMIT 1").get();
+    const insert = db.prepare(`INSERT INTO opportunities
+      (title,company,type,location,mode,description,skills,stipend,deadline,created_by)
+      VALUES (@title,@company,@type,@location,@mode,@description,@skills,@stipend,@deadline,@created_by)`);
+    const samples = [
+      {title:'Junior Java Developer',company:'NexaSoft',type:'Job',location:'Bengaluru, India',mode:'Hybrid',description:'Work with the engineering team to build and maintain Java services. Good fundamentals and willingness to learn are important.',skills:'Java, OOP, SQL, Git',stipend:'4.5–6 LPA',deadline:'2027-03-31',created_by:admin.id},
+      {title:'Frontend Developer Intern',company:'PixelWorks',type:'Internship',location:'Remote',mode:'Remote',description:'Build accessible responsive interfaces, integrate REST APIs, and collaborate with designers and developers.',skills:'HTML, CSS, JavaScript, React',stipend:'₹15,000 / month',deadline:'2027-02-28',created_by:admin.id},
+      {title:'Data Analytics Intern',company:'InsightLoop',type:'Internship',location:'Hyderabad, India',mode:'Hybrid',description:'Assist with data cleaning, dashboards, and business reporting using practical analytics tools.',skills:'Python, SQL, Power BI',stipend:'₹12,000 / month',deadline:'2027-03-15',created_by:admin.id}
+    ];
+    const tx = db.transaction(rows => rows.forEach(row => insert.run(row)));
+    tx(samples);
+  }
+}
+seed();
+
+app.get('/api/health', (req,res) => res.json({status:'ok', database:'connected', app:'SkillBridge'}));
+
+app.post('/api/auth/register', (req,res) => {
+  try {
+    const {name,email,password,department='',graduationYear=2027,skills=''} = req.body;
+    if (!name || !email || !password) return res.status(400).json({error:'Name, email and password are required.'});
+    if (String(password).length < 8) return res.status(400).json({error:'Password must be at least 8 characters.'});
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const hash = bcrypt.hashSync(String(password),10);
+    const info = db.prepare(`INSERT INTO users(name,email,password_hash,department,graduation_year,skills)
+      VALUES(?,?,?,?,?,?)`).run(String(name).trim(),normalizedEmail,hash,String(department),Number(graduationYear)||2027,String(skills));
+    const user = db.prepare('SELECT id,name,email,role,department,graduation_year,skills FROM users WHERE id=?').get(info.lastInsertRowid);
+    const token = jwt.sign({id:user.id,name:user.name,email:user.email,role:user.role},SECRET,{expiresIn:'7d'});
+    res.status(201).json({token,user});
+  } catch (e) {
+    res.status(e.code === 'SQLITE_CONSTRAINT_UNIQUE' ? 409 : 400).json({error:e.code === 'SQLITE_CONSTRAINT_UNIQUE' ? 'An account with this email already exists.' : e.message});
+  }
+});
+
+app.post('/api/auth/login', (req,res) => {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const user = db.prepare('SELECT * FROM users WHERE email=?').get(email);
+  if (!user || !bcrypt.compareSync(String(req.body.password || ''),user.password_hash)) return res.status(401).json({error:'Invalid email or password.'});
+  const safeUser = {id:user.id,name:user.name,email:user.email,role:user.role,department:user.department,graduation_year:user.graduation_year,skills:user.skills};
+  const token = jwt.sign({id:user.id,name:user.name,email:user.email,role:user.role},SECRET,{expiresIn:'7d'});
+  res.json({token,user:safeUser});
+});
+
+app.get('/api/opportunities', (req,res) => {
+  const q = `%${String(req.query.q || '').trim()}%`;
+  const type = String(req.query.type || '');
+  let rows = db.prepare(`SELECT o.*, u.name AS posted_by FROM opportunities o LEFT JOIN users u ON u.id=o.created_by
+    WHERE (o.title LIKE ? OR o.company LIKE ? OR o.skills LIKE ?) ORDER BY o.created_at DESC`).all(q,q,q);
+  if (['Job','Internship'].includes(type)) rows = rows.filter(r => r.type === type);
+  res.json(rows);
+});
+app.get('/api/opportunities/:id', (req,res) => {
+  const row = db.prepare(`SELECT o.*,u.name AS posted_by FROM opportunities o LEFT JOIN users u ON u.id=o.created_by WHERE o.id=?`).get(Number(req.params.id));
+  if (!row) return res.status(404).json({error:'Opportunity not found.'});
+  res.json(row);
+});
+app.post('/api/opportunities', auth, adminOnly, (req,res) => {
+  try {
+    const o = cleanOpportunity(req.body);
+    const info = db.prepare(`INSERT INTO opportunities(title,company,type,location,mode,description,skills,stipend,deadline,created_by)
+      VALUES(@title,@company,@type,@location,@mode,@description,@skills,@stipend,@deadline,@created_by)`).run({...o,created_by:req.user.id});
+    res.status(201).json(db.prepare('SELECT * FROM opportunities WHERE id=?').get(info.lastInsertRowid));
+  } catch(e) { res.status(400).json({error:e.message}); }
+});
+app.put('/api/opportunities/:id', auth, adminOnly, (req,res) => {
+  try {
+    const o = cleanOpportunity(req.body);
+    const info = db.prepare(`UPDATE opportunities SET title=@title,company=@company,type=@type,location=@location,mode=@mode,
+      description=@description,skills=@skills,stipend=@stipend,deadline=@deadline WHERE id=@id`).run({...o,id:Number(req.params.id)});
+    if (!info.changes) return res.status(404).json({error:'Opportunity not found.'});
+    res.json(db.prepare('SELECT * FROM opportunities WHERE id=?').get(Number(req.params.id)));
+  } catch(e) { res.status(400).json({error:e.message}); }
+});
+app.delete('/api/opportunities/:id', auth, adminOnly, (req,res) => {
+  const info = db.prepare('DELETE FROM opportunities WHERE id=?').run(Number(req.params.id));
+  if (!info.changes) return res.status(404).json({error:'Opportunity not found.'});
+  res.json({message:'Opportunity deleted.'});
+});
+
+app.post('/api/applications', auth, (req,res) => {
+  const opportunityId = Number(req.body.opportunityId);
+  if (req.user.role !== 'student') return res.status(403).json({error:'Only student accounts can apply.'});
+  if (!db.prepare('SELECT id FROM opportunities WHERE id=?').get(opportunityId)) return res.status(404).json({error:'Opportunity not found.'});
+  try {
+    const info = db.prepare('INSERT INTO applications(user_id,opportunity_id,cover_note) VALUES(?,?,?)')
+      .run(req.user.id,opportunityId,String(req.body.coverNote || '').trim());
+    res.status(201).json(db.prepare(`SELECT a.*,o.title,o.company FROM applications a JOIN opportunities o ON o.id=a.opportunity_id WHERE a.id=?`).get(info.lastInsertRowid));
+  } catch(e) {
+    if (e.code === 'SQLITE_CONSTRAINT_UNIQUE') return res.status(409).json({error:'You have already applied for this opportunity.'});
+    res.status(400).json({error:'Could not submit application.'});
+  }
+});
+app.get('/api/applications/mine', auth, (req,res) => {
+  const rows = db.prepare(`SELECT a.*,o.title,o.company,o.type,o.location,o.deadline FROM applications a
+    JOIN opportunities o ON o.id=a.opportunity_id WHERE a.user_id=? ORDER BY a.applied_at DESC`).all(req.user.id);
+  res.json(rows);
+});
+app.get('/api/admin/applications', auth, adminOnly, (req,res) => {
+  res.json(db.prepare(`SELECT a.*,u.name AS student_name,u.email,o.title,o.company FROM applications a
+    JOIN users u ON u.id=a.user_id JOIN opportunities o ON o.id=a.opportunity_id ORDER BY a.applied_at DESC`).all());
+});
+app.patch('/api/admin/applications/:id', auth, adminOnly, (req,res) => {
+  const allowed = ['Applied','Under Review','Shortlisted','Rejected','Selected'];
+  if (!allowed.includes(req.body.status)) return res.status(400).json({error:'Invalid application status.'});
+  const info = db.prepare('UPDATE applications SET status=? WHERE id=?').run(req.body.status,Number(req.params.id));
+  if (!info.changes) return res.status(404).json({error:'Application not found.'});
+  res.json({message:'Application status updated.'});
+});
+app.get('/api/profile', auth, (req,res) => {
+  const user = db.prepare('SELECT id,name,email,role,department,graduation_year,skills,created_at FROM users WHERE id=?').get(req.user.id);
+  res.json(user);
+});
+app.put('/api/profile', auth, (req,res) => {
+  const {name,department,graduationYear,skills} = req.body;
+  if (!String(name || '').trim()) return res.status(400).json({error:'Name is required.'});
+  db.prepare('UPDATE users SET name=?,department=?,graduation_year=?,skills=? WHERE id=?')
+    .run(String(name).trim(),String(department || ''),Number(graduationYear)||2027,String(skills || ''),req.user.id);
+  res.json(db.prepare('SELECT id,name,email,role,department,graduation_year,skills FROM users WHERE id=?').get(req.user.id));
+});
+
+app.get('*', (req,res) => res.sendFile(path.join(__dirname,'..','public','index.html')));
+app.listen(PORT, () => console.log(`SkillBridge running at http://localhost:${PORT}`));

@@ -1,0 +1,91 @@
+# SkillBridge — Student Placement & Internship Platform
+
+A full-stack starter project with a responsive frontend, Express REST API, and persistent SQLite database.
+
+## Features
+- Student registration and login (hashed passwords, JWT authentication)
+- Student profile and skills editing
+- Browse, search, and filter jobs and internships
+- Apply to opportunities and prevent duplicate applications
+- Track application statuses
+- Admin dashboard to publish/delete opportunities and update application statuses
+- SQLite database auto-created and seeded on first run
+- Health endpoint: `GET /api/health`
+
+## Requirements
+- Node.js 18 or newer
+- npm
+- VS Code (recommended)
+
+## Run in VS Code (Windows)
+1. Extract the ZIP file.
+2. Open the extracted `SkillBridge` folder in VS Code.
+3. Open Terminal → New Terminal.
+4. Run:
+   ```powershell
+   npm install
+   ```
+5. Optional: copy `.env.example` to `.env` and change `JWT_SECRET`.
+6. Start the app:
+   ```powershell
+   npm start
+   ```
+7. Open `http://localhost:4100` in your browser.
+
+The SQLite database is created automatically at `data/skillbridge.sqlite` on first start. Keep the `data` folder if you want to preserve your local data.
+
+## Demo admin account
+- Email: `admin@skillbridge.local`
+- Password: `Admin@123`
+
+Log in with the admin account to open the Admin tab. For normal usage, register a student account.
+
+## API overview
+| Method | Endpoint | Purpose | Access |
+|---|---|---|---|
+| GET | `/api/health` | Server/database health | Public |
+| POST | `/api/auth/register` | Register student | Public |
+| POST | `/api/auth/login` | Login | Public |
+| GET | `/api/opportunities` | List/search opportunities | Public |
+| GET | `/api/opportunities/:id` | Opportunity details | Public |
+| POST | `/api/opportunities` | Create opportunity | Admin |
+| PUT | `/api/opportunities/:id` | Update opportunity | Admin |
+| DELETE | `/api/opportunities/:id` | Delete opportunity | Admin |
+| POST | `/api/applications` | Apply | Student |
+| GET | `/api/applications/mine` | Student's applications | Login |
+| GET | `/api/profile` | Read profile | Login |
+| PUT | `/api/profile` | Update profile | Login |
+| GET | `/api/admin/applications` | List all applications | Admin |
+| PATCH | `/api/admin/applications/:id` | Update status | Admin |
+
+## Project structure
+```text
+SkillBridge/
+├── public/
+│   ├── index.html
+│   ├── styles.css
+│   └── app.js
+├── src/
+│   ├── db.js
+│   └── server.js
+├── data/                 # SQLite DB auto-created here
+├── .env.example
+├── .gitignore
+├── package.json
+└── README.md
+```
+
+## Quick test checklist
+- [ ] Home page shows seeded opportunities
+- [ ] Register a student account
+- [ ] Log out and log back in
+- [ ] Apply to an opportunity
+- [ ] Open My applications and confirm the record appears
+- [ ] Edit profile skills
+- [ ] Log in as admin and change an application status
+- [ ] Add an opportunity as admin and confirm it appears on Explore
+
+## Notes
+- This is a learning/portfolio starter, not a production deployment. Change the demo admin password and JWT secret before deploying.
+- SQLite is a local file database; no separate database server is needed.
+- `better-sqlite3` uses a native module. On supported Node.js versions, npm normally downloads a prebuilt binary. If installation reports a native build error, use the current Node.js LTS release and retry `npm install`.
