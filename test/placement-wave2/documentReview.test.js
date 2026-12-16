@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { review, applyReviewHistory, latestDecision } = require("../src/services/placement-wave2/documentReview");
+const { review, applyReviewHistory, latestDecision } = require("../../src/services/placement-wave2/documentReview");
 test("records an approved document review", () => {
   const result = review({ type: "resume", decision: "approved", reviewer: "admin", documentId: "d1" });
   assert.equal(result.decision, "approved");
