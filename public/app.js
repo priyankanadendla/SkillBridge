@@ -43,7 +43,7 @@ function authModal(mode) {
   <button class="btn btn-primary wide">${register?'Create account':'Log in'}</button></form>
   <div class="switch-copy">${register?'Already have an account?':'New to SkillBridge?'} <button id="switchAuth">${register?'Log in':'Create an account'}</button></div>`);
   $('#switchAuth').onclick=()=>authModal(register?'login':'register');
-  $('#authForm').onsubmit=async e=>{e.preventDefault();const body=Object.fromEntries(new FormData(e.target).entries());try{const data=await request(`/auth/${register?'register':'login'}`,{method:'POST',body:JSON.stringify(body)});token=data.token;currentUser=data.user;localStorage.setItem('sb_token',token);localStorage.setItem('sb_user',JSON.stringify(currentUser));closeModal();updateAccount();toast(register?'Account created successfully.':'Welcome back!');showView('home')}catch(err){toast(err.message)}};
+  $('#authForm').onsubmit=async e=>{e.preventDefault();const body=Object.fromEntries(new FormData(e.target).entries());try{const data=await request(`/auth/${register?'register':'login'}`,{method:'POST',body:JSON.stringify(body)});token=data.token;currentUser=data.user;localStorage.setItem('sb_token',token);localStorage.setItem('sb_user',JSON.stringify(currentUser));if(currentUser.role==='student')await loadSavedOpportunityIds();closeModal();updateAccount();toast(register?'Account created successfully.':'Welcome back!');showView('home')}catch(err){toast(err.message)}};
 }
 function renderOpportunities(rows) {
   $('#statTotal').textContent=rows.length;
