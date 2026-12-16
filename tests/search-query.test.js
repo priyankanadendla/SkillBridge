@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {parseOpportunityFilters}=require('../src/services/searchQuery');
+test('accepts supported filters',()=>a.equal(parseOpportunityFilters({type:'Job',sort:'deadline',direction:'asc'}).direction,'ASC'));
+test('rejects unsafe sort input and bounds query length',()=>{a.equal(parseOpportunityFilters({sort:'id;DROP'}).sort,'created_at');a.equal(parseOpportunityFilters({q:'x'.repeat(200)}).q.length,120);});
