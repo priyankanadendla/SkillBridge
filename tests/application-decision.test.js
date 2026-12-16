@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {isTerminalApplicationStatus,groupApplicationsByOutcome}=require('../src/services/applicationDecision');
+test('identifies terminal outcomes',()=>{a.equal(isTerminalApplicationStatus('Selected'),true);a.equal(isTerminalApplicationStatus('Applied'),false);});
+test('groups applications into pending and final outcomes',()=>{const r=groupApplicationsByOutcome([{status:'Selected'},{status:'Rejected'},{status:'Applied'}]);a.equal(r.successful.length,1);a.equal(r.unsuccessful.length,1);a.equal(r.pending.length,1);});
