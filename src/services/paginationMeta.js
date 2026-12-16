@@ -1,0 +1,2 @@
+function paginationMeta({page=1,limit=10,total=0}={}){const p=Math.max(1,Math.trunc(Number(page)||1)),l=Math.min(100,Math.max(1,Math.trunc(Number(limit)||10))),t=Math.max(0,Math.trunc(Number(total)||0)),pages=Math.ceil(t/l);return {page:p,limit:l,total:t,totalPages:pages,hasPreviousPage:p>1,hasNextPage:p<pages};}
+module.exports={paginationMeta};
