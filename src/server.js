@@ -12,6 +12,7 @@ const { applicationsToCsv } = require('./services/applicationCsv');
 const { recommendOpportunities } = require('./services/recommendations');
 const { calculateProfileCompletion } = require('./services/profileCompletion');
 const { validateBulkStatusRequest } = require('./services/bulkStatus');
+const { validateRegistrationInput, validateProfileInput } = require('./utils/validation');
 
 const app = express();
 const PORT = process.env.PORT || 4100;
@@ -88,11 +89,11 @@ app.get('/api/health', (req,res) => res.json({status:'ok', database:'connected',
 
 app.post('/api/auth/register', authLimiter, (req,res) => {
   try {
-    const {name,email,password,department='',graduationYear=2027,skills=''} = req.body;
-    if (!name || !email || !password) return res.status(400).json({error:'Name, email and password are required.'});
-    if (String(password).length < 8) return res.status(400).json({error:'Password must be at least 8 characters.'});
-    const normalizedEmail = String(email).trim().toLowerCase();
-    const hash = bcrypt.hashSync(String(password),10);
+    const validation = validateRegistrationInput(req.body);
+    if (validation.error) return res.status(400).json({error:validation.error});
+    const {name,email,password,department,graduationYear,skills} = validation.value;
+    const normalizedEmail = email;
+    const hash = bcrypt.hashSync(password,10);
     const info = db.prepare(`INSERT INTO users(name,email,password_hash,department,graduation_year,skills)
       VALUES(?,?,?,?,?,?)`).run(String(name).trim(),normalizedEmail,hash,String(department),Number(graduationYear)||2027,String(skills));
     const user = db.prepare('SELECT id,name,email,role,department,graduation_year,skills FROM users WHERE id=?').get(info.lastInsertRowid);
@@ -301,10 +302,11 @@ app.get('/api/profile', auth, (req,res) => {
   res.json(user);
 });
 app.put('/api/profile', auth, (req,res) => {
-  const {name,department,graduationYear,skills} = req.body;
-  if (!String(name || '').trim()) return res.status(400).json({error:'Name is required.'});
+  const validation = validateProfileInput(req.body);
+  if (validation.error) return res.status(400).json({error:validation.error});
+  const {name,department,graduationYear,skills} = validation.value;
   db.prepare('UPDATE users SET name=?,department=?,graduation_year=?,skills=? WHERE id=?')
-    .run(String(name).trim(),String(department || ''),Number(graduationYear)||2027,String(skills || ''),req.user.id);
+    .run(name,department,graduationYear,skills,req.user.id);
   res.json(db.prepare('SELECT id,name,email,role,department,graduation_year,skills FROM users WHERE id=?').get(req.user.id));
 });
 
