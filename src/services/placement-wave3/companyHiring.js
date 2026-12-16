@@ -1,0 +1,1 @@
+const statuses=['hiring','paused','closed','seasonal'];function normalize(status,updatedAt=new Date()){if(!statuses.includes(status))throw Error('invalid hiring status');const d=new Date(updatedAt);if(isNaN(d))throw Error('invalid updatedAt');return {status,updatedAt:d.toISOString()};}module.exports={normalize};
