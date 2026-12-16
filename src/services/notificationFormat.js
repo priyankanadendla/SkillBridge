@@ -1,0 +1,3 @@
+const TEMPLATES={'Under Review':'Your application is now under review.','Shortlisted':'Good news! You have been shortlisted.','Rejected':'Your application was not selected this time.','Selected':'Congratulations! You have been selected.'};
+function formatStatusNotification({status,opportunityTitle='the opportunity'}={}){const message=TEMPLATES[status];if(!message)return null;return {title:`Application update: ${status}`,message:`${message} Position: ${String(opportunityTitle).trim().slice(0,160)}.`,category:'application',status};}
+module.exports={formatStatusNotification,TEMPLATES};
