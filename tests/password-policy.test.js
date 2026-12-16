@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {checkPasswordPolicy}=require('../src/services/passwordPolicy');
+test('accepts passwords meeting policy',()=>a.equal(checkPasswordPolicy('StrongPass123').valid,true));
+test('reports missing requirements without returning password',()=>{const r=checkPasswordPolicy('weak');a.ok(r.errors.includes('UPPERCASE_REQUIRED'));a.equal('password' in r,false);});
