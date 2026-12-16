@@ -1,0 +1,3 @@
+function formatDateInTimeZone(value,timeZone='UTC',locale='en-IN'){const date=new Date(value);if(!Number.isFinite(date.getTime()))return null;try{return new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short',timeZone}).format(date);}catch{return null;}}
+function toUtcIso(value){const date=new Date(value);return Number.isFinite(date.getTime())?date.toISOString():null;}
+module.exports={formatDateInTimeZone,toUtcIso};
