@@ -357,6 +357,27 @@ app.get('/api/student/portfolio/health',auth,requireStudent,(req,res)=>{
  res.json(assessPortfolioHealth(projects));
 });
 
+
+// Placement scorecard and admin capacity planning endpoints.
+app.post('/api/student/placement-scorecard',auth,requireStudent,(req,res)=>{
+ try{
+  const {evaluatePlacementProfile}=require('./services/placementScorecard');
+  res.json(evaluatePlacementProfile(req.body.scores||{},req.body.criteria));
+ }catch(error){res.status(400).json({error:error.message});}
+});
+app.post('/api/admin/drive-capacity-plan',auth,adminOnly,(req,res)=>{
+ try{
+  const {allocateCandidates}=require('./services/driveCapacityPlanner');
+  res.json(allocateCandidates(req.body.candidates||[],req.body.capacity));
+ }catch(error){res.status(400).json({error:error.message});}
+});
+app.post('/api/admin/mentor-allocation',auth,adminOnly,(req,res)=>{
+ try{
+  const {allocateStudents}=require('./services/mentorAllocation');
+  res.json(allocateStudents(req.body.students||[],req.body.mentors||[]));
+ }catch(error){res.status(400).json({error:error.message});}
+});
+
 app.get('/api/admin/analytics', auth, adminOnly, (req, res) => {
   const { calculatePlacementStatistics } = require('./services/placementStatistics');
   const records = db.prepare(`SELECT a.id, a.user_id, a.opportunity_id, a.status, a.applied_at,

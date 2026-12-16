@@ -141,3 +141,10 @@ Project URLs are validated as external HTTPS links. Portfolio and resume data ar
 - \`POST /api/student/interview-scorecard\` calculates a weighted interview rubric result.
 - \`GET /api/student/portfolio/health\` evaluates portfolio project completeness.
 The career-center aggregate also returns role-specific skill gaps, portfolio health and resume keyword coverage.
+
+
+## Placement planning and assessment APIs
+- \`POST /api/student/placement-scorecard\` evaluates a weighted placement-readiness rubric.
+- \`POST /api/admin/drive-capacity-plan\` allocates ranked candidates to available seats.
+- \`POST /api/admin/mentor-allocation\` distributes students across mentors while respecting capacity.
+The career center includes a progression stage and evidence gaps alongside its readiness score.
