@@ -10,6 +10,7 @@ const { parsePagination, paginate } = require('./utils/pagination');
 const { getAdminAnalytics } = require('./services/adminAnalytics');
 const { applicationsToCsv } = require('./services/applicationCsv');
 const { recommendOpportunities } = require('./services/recommendations');
+const { calculateProfileCompletion } = require('./services/profileCompletion');
 
 const app = express();
 const PORT = process.env.PORT || 4100;
@@ -261,6 +262,10 @@ app.patch('/api/notifications/read-all', auth, (req,res) => {
   res.json({updated:result.changes});
 });
 
+app.get('/api/profile/completion', auth, (req,res) => {
+  const profile = db.prepare('SELECT name,email,department,graduation_year,skills FROM users WHERE id=?').get(req.user.id);
+  res.json(calculateProfileCompletion(profile));
+});
 app.get('/api/profile', auth, (req,res) => {
   const user = db.prepare('SELECT id,name,email,role,department,graduation_year,skills,created_at FROM users WHERE id=?').get(req.user.id);
   res.json(user);
