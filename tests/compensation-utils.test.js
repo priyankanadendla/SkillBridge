@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {normalizeCompensation}=require('../src/services/compensationUtils');
+test('normalizes common Indian salary formats',()=>{a.deepEqual(normalizeCompensation('₹15,000 / month'),{raw:'₹15,000 / month',amount:15000,currency:'INR',period:'monthly'});});
+test('keeps unknown values safely',()=>{a.equal(normalizeCompensation('Negotiable').amount,null);});
