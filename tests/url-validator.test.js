@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {validateExternalUrl}=require('../src/services/urlValidator');
+test('accepts HTTPS opportunity links',()=>a.equal(validateExternalUrl('https://jobs.example.com/apply').valid,true));
+test('rejects unsafe protocols and embedded credentials',()=>{a.equal(validateExternalUrl('javascript:alert(1)').valid,false);a.equal(validateExternalUrl('https://user:pass@example.com').reason,'CREDENTIALS_NOT_ALLOWED');});

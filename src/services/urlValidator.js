@@ -1,0 +1,2 @@
+function validateExternalUrl(value,{protocols=['https:']}={}){try{const url=new URL(String(value));if(!protocols.includes(url.protocol))return {valid:false,reason:'UNSUPPORTED_PROTOCOL'};if(url.username||url.password)return {valid:false,reason:'CREDENTIALS_NOT_ALLOWED'};if(!url.hostname.includes('.'))return {valid:false,reason:'INVALID_HOST'};return {valid:true,url:url.toString()};}catch{return {valid:false,reason:'INVALID_URL'};}}
+module.exports={validateExternalUrl};
