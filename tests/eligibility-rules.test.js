@@ -1,0 +1,3 @@
+const {test}=require('node:test'); const assert=require('node:assert/strict'); const {evaluateEligibility}=require('../src/services/eligibilityRules');
+test('eligibility reports missing skills and year constraints',()=>{const r=evaluateEligibility({skills:'Java',graduation_year:2028,department:'IT'},{skills:'Java, SQL',min_graduation_year:2026,department:'IT'});assert.equal(r.eligible,false);assert.deepEqual(r.reasons[0].details,['sql']);});
+test('eligible students receive matched skills',()=>{const r=evaluateEligibility({skills:'Java, SQL',graduation_year:2027},{skills:'java,sql'});assert.equal(r.eligible,true);assert.equal(r.matchedSkills.length,2);});
