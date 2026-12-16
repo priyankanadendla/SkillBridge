@@ -228,7 +228,10 @@ app.get('/api/student/career-center',auth,requireStudent,(req,res)=>{
  const tasks=db.prepare('SELECT * FROM learning_tasks WHERE user_id=? ORDER BY due_date IS NULL,due_date ASC,id DESC').all(req.user.id);
  const sessions=db.prepare('SELECT id,role,topic,duration_minutes,score,practiced_at FROM interview_practice_sessions WHERE user_id=? ORDER BY practiced_at DESC LIMIT 20').all(req.user.id);
  const applicationCount=db.prepare('SELECT COUNT(*) AS total FROM applications WHERE user_id=?').get(req.user.id).total;
- res.json(buildCareerCenter({profile,opportunities,goals,tasks,sessions,activity:{applicationCount}}));
+ const projects=db.prepare('SELECT * FROM student_projects WHERE user_id=?').all(req.user.id);
+ const resumeRow=db.prepare('SELECT * FROM student_resume_profiles WHERE user_id=?').get(req.user.id);
+ const resume=resumeRow?{summary:resumeRow.summary,education:resumeRow.education,experience:resumeRow.experience,skills:JSON.parse(resumeRow.skills||'[]'),links:JSON.parse(resumeRow.links||'[]')} : {};
+ res.json(buildCareerCenter({profile,opportunities,goals,tasks,sessions,resume,projects,activity:{applicationCount,projectCount:projects.length,resumeComplete:Boolean(resume.summary&&resume.education&&resume.skills.length)}}));
 });
 app.get('/api/student/career-goals',auth,requireStudent,(req,res)=>res.json(db.prepare('SELECT * FROM career_goals WHERE user_id=? ORDER BY target_date ASC,id DESC').all(req.user.id)));
 app.post('/api/student/career-goals',auth,requireStudent,(req,res)=>{
