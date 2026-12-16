@@ -186,8 +186,8 @@ app.get('/api/admin/analytics/export', auth, adminOnly, (req, res) => {
   const { toCsv } = require('./services/csvSafety');
   const rows = db.prepare(`SELECT o.company, o.title AS opportunity, o.type,
     COUNT(a.id) AS applications,
-    SUM(CASE WHEN LOWER(a.status) = 'selected' THEN 1 ELSE 0 END) AS selected,
-    SUM(CASE WHEN LOWER(a.status) = 'rejected' THEN 1 ELSE 0 END) AS rejected
+    COALESCE(SUM(CASE WHEN LOWER(a.status) = 'selected' THEN 1 ELSE 0 END), 0) AS selected,
+    COALESCE(SUM(CASE WHEN LOWER(a.status) = 'rejected' THEN 1 ELSE 0 END), 0) AS rejected
     FROM opportunities o LEFT JOIN applications a ON a.opportunity_id = o.id
     GROUP BY o.id, o.company, o.title, o.type
     ORDER BY applications DESC, o.company ASC`).all();
