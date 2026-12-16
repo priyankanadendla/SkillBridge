@@ -1,0 +1,4 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {compareOffers}=require('../src/services/offerComparison');
+test('ranks by estimated savings',()=>{const r=compareOffers([{annualCtc:900000,fixedPay:600000,monthlyLivingCost:30000},{annualCtc:800000,fixedPay:700000,monthlyLivingCost:10000}]);a.equal(r[0].annualCtc,800000);});
+test('rejects negative compensation',()=>a.throws(()=>compareOffers([{annualCtc:-1,fixedPay:1}]),RangeError));
+test('does not mutate source order',()=>{const x=[{annualCtc:1,fixedPay:1},{annualCtc:2,fixedPay:2}];compareOffers(x);a.equal(x[0].annualCtc,1);});
