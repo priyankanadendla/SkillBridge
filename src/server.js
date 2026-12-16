@@ -6,6 +6,7 @@ const jwt = require('jsonwebtoken');
 const path = require('path');
 const db = require('./db');
 const { securityHeaders, getAllowedOrigins, createRateLimiter } = require('./middleware/security');
+const { parsePagination, paginate } = require('./utils/pagination');
 
 const app = express();
 const PORT = process.env.PORT || 4100;
@@ -109,10 +110,18 @@ app.post('/api/auth/login', authLimiter, (req,res) => {
 app.get('/api/opportunities', (req,res) => {
   const q = `%${String(req.query.q || '').trim()}%`;
   const type = String(req.query.type || '');
-  let rows = db.prepare(`SELECT o.*, u.name AS posted_by FROM opportunities o LEFT JOIN users u ON u.id=o.created_by
-    WHERE (o.title LIKE ? OR o.company LIKE ? OR o.skills LIKE ?) ORDER BY o.created_at DESC`).all(q,q,q);
-  if (['Job','Internship'].includes(type)) rows = rows.filter(r => r.type === type);
-  res.json(rows);
+  const filters = `WHERE (o.title LIKE ? OR o.company LIKE ? OR o.skills LIKE ?)${['Job','Internship'].includes(type) ? ' AND o.type = ?' : ''}`;
+  const params = ['%' + String(req.query.q || '').trim() + '%', '%' + String(req.query.q || '').trim() + '%', '%' + String(req.query.q || '').trim() + '%'];
+  if (['Job','Internship'].includes(type)) params.push(type);
+  const hasPagination = req.query.page !== undefined || req.query.limit !== undefined;
+  if (!hasPagination) {
+    const rows = db.prepare(`SELECT o.*, u.name AS posted_by FROM opportunities o LEFT JOIN users u ON u.id=o.created_by ${filters} ORDER BY o.created_at DESC`).all(...params);
+    return res.json(rows);
+  }
+  const { page, limit, offset } = parsePagination(req.query);
+  const total = db.prepare(`SELECT COUNT(*) AS total FROM opportunities o ${filters}`).get(...params).total;
+  const items = db.prepare(`SELECT o.*, u.name AS posted_by FROM opportunities o LEFT JOIN users u ON u.id=o.created_by ${filters} ORDER BY o.created_at DESC LIMIT ? OFFSET ?`).all(...params, limit, offset);
+  res.json(paginate(items, total, page, limit));
 });
 app.get('/api/opportunities/:id', (req,res) => {
   const row = db.prepare(`SELECT o.*,u.name AS posted_by FROM opportunities o LEFT JOIN users u ON u.id=o.created_by WHERE o.id=?`).get(Number(req.params.id));
