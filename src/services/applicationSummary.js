@@ -1,0 +1,3 @@
+const STATUSES=['Applied','Under Review','Shortlisted','Rejected','Selected'];
+function summarizeApplications(rows=[]){const counts=Object.fromEntries(STATUSES.map(s=>[s,0]));for(const row of rows)if(Object.hasOwn(counts,row.status))counts[row.status]++;const total=rows.length;return {total,counts,selectedRate:total?Math.round(counts.Selected/total*100):0,decisionRate:total?Math.round((counts.Selected+counts.Rejected)/total*100):0};}
+module.exports={summarizeApplications,STATUSES};
