@@ -1,0 +1,3 @@
+function parseDate(value){if(!/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return null;const d=new Date(`${value}T00:00:00Z`);return Number.isNaN(d.getTime())?null:d;}
+function deadlineStatus(value, now=new Date()){const date=parseDate(value);if(!date)return {valid:false,expired:null,daysRemaining:null};const today=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));const days=Math.ceil((date-today)/86400000);return {valid:true,expired:days<0,daysRemaining:days};}
+module.exports={parseDate,deadlineStatus};
