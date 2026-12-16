@@ -1,0 +1,1 @@
+const scopes=['profile','resume','application_history','contact_details'];function update(current={},scope,granted){if(!scopes.includes(scope))throw Error('unsupported scope');if(typeof granted!=='boolean')throw Error('granted must be boolean');return {...current,[scope]:{granted,updatedAt:new Date().toISOString()}};}module.exports={update};
