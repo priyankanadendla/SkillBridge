@@ -17,5 +17,5 @@ test('neutralizes spreadsheet formulas in company and role names',()=>{
     {key:'company',label:'Company'},{key:'opportunity',label:'Opportunity'}
   ]);
   a.ok(csv.includes("'=HYPERLINK"));
-  a.ok(csv.includes('"'@SUM'));
+  a.ok(csv.includes("\"'@SUM"));
 });
