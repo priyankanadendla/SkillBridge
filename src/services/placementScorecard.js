@@ -19,8 +19,8 @@ function evaluatePlacementProfile(scores = {}, criteria = DEFAULT_CRITERIA) {
   const normalized = {};
   for (const [key] of entries) {
     const score = Number(scores[key]);
-    if (!Number.isFinite(score) || score < 0 || score > 5) {
-      throw new RangeError(key + " score must be between 0 and 5.");
+    if (!Number.isFinite(score) || score < 1 || score > 5) {
+      throw new RangeError(key + " score must be between 1 and 5.");
     }
     normalized[key] = score;
   }

@@ -7,7 +7,7 @@ function calculateEngagement({ logins = 0, applications = 0, profileViews = 0, d
   const days = Number(daysSinceLastActive);
   const recency = days <= 7 ? 20 : days <= 30 ? 10 : 0;
   const score = Math.min(100, Math.round(activity + recency));
-  const level = score >= 70 ? "high" : score >= 30 ? "medium" : "low";
+  const level = score >= 60 ? "high" : score >= 30 ? "medium" : "low";
   return { score, level, needsOutreach: score < 30 || !Number.isFinite(days) || days > 30,
     activityScore: Math.min(80, Math.round(activity)), recencyScore: recency,
     recommendations: score < 30 ? ["Send a placement check-in", "Share one relevant opportunity"] :

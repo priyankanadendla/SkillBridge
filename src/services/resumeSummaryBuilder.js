@@ -5,7 +5,7 @@ function buildResumeSummary(profile = {}, projects = []) {
   const name = text(profile.name, 100);
   const education = text(profile.education, 300);
   const summary = text(profile.summary, 700);
-  const skills = [...new Set((Array.isArray(profile.skills) ? profile.skills : String(profile.skills || "").split(/[,;]+"))
+  const skills = [...new Set((Array.isArray(profile.skills) ? profile.skills : String(profile.skills || "").split(/[,;]+))
     .map(value => text(value, 50).toLowerCase()).filter(Boolean))].slice(0, 30);
   const projectHighlights = projects.slice(0, 5).map(project => ({
     title: text(project.title, 100),

@@ -1,7 +1,7 @@
 function positiveId(value, field) {
   const id = Number(value);
   if (!Number.isSafeInteger(id) || id <= 0) {
-    throw new TypeError(field + " must be a positive integer.");
+    throw new TypeError(field + " must be positive integers.");
   }
   return id;
 }

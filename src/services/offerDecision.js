@@ -27,6 +27,9 @@ function scoreOffer(offer, preferences = {}) {
 }
 function rankOffers(offers = [], preferences = {}) {
   if (!Array.isArray(offers)) throw new TypeError("Offers must be an array.");
-  return offers.map(offer => scoreOffer(offer, preferences)).sort((a, b) => b.score - a.score);
+  const normalized = offers.map(normalizeOffer);
+  const targetSavings = preferences.targetSavings ?? Math.max(1, ...normalized.map(item => item.estimatedAnnualSavings));
+  return normalized.map(offer => scoreOffer(offer, { ...preferences, targetSavings }))
+    .sort((a, b) => b.score - a.score);
 }
 module.exports = { normalizeOffer, scoreOffer, rankOffers };
