@@ -319,6 +319,24 @@ app.get('/api/admin/analytics/funnel',auth,adminOnly,(req,res)=>{
  const rows=db.prepare('SELECT status FROM applications').all();
  res.json(buildPlacementFunnel(rows));
 });
+
+// Student progress report and monthly placement trend analytics.
+app.get('/api/student/progress-report',auth,requireStudent,(req,res)=>{
+ const {buildStudentProgressReport}=require('./services/studentProgressReport');
+ const profile=db.prepare('SELECT id,name,email,department,graduation_year,skills FROM users WHERE id=?').get(req.user.id);
+ const applications=db.prepare('SELECT status,created_at FROM applications WHERE user_id=?').all(req.user.id);
+ const goals=db.prepare('SELECT id,status FROM career_goals WHERE user_id=?').all(req.user.id);
+ const tasks=db.prepare('SELECT goal_id,status,estimated_hours FROM learning_tasks WHERE user_id=?').all(req.user.id);
+ const sessions=db.prepare('SELECT score FROM interview_practice_sessions WHERE user_id=? ORDER BY practiced_at DESC LIMIT 50').all(req.user.id);
+ res.json(buildStudentProgressReport({profile,applications,goals,tasks,sessions}));
+});
+app.get('/api/admin/analytics/monthly-trend',auth,adminOnly,(req,res)=>{
+ const {buildMonthlyApplicationTrend,summarizeTrend}=require('./services/applicationTrend');
+ const rows=db.prepare('SELECT status,applied_at,created_at FROM applications ORDER BY COALESCE(applied_at,created_at) ASC').all();
+ const trend=buildMonthlyApplicationTrend(rows);
+ res.json({trend,summary:summarizeTrend(trend)});
+});
+
 app.get('/api/admin/analytics', auth, adminOnly, (req, res) => {
   const { calculatePlacementStatistics } = require('./services/placementStatistics');
   const records = db.prepare(`SELECT a.id, a.user_id, a.opportunity_id, a.status, a.applied_at,

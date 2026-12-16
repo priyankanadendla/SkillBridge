@@ -129,3 +129,8 @@ Matching is a transparent heuristic, not a hiring prediction. Resume feedback is
 | GET | \`/api/admin/analytics/funnel\` | Read aggregate application funnel metrics |
 
 Project URLs are validated as external HTTPS links. Portfolio and resume data are private to the authenticated student.
+
+
+## Progress and placement analytics
+- \`GET /api/student/progress-report\` returns a private readiness, application, goal, learning and interview-practice summary for the signed-in student.
+- \`GET /api/admin/analytics/monthly-trend\` returns monthly application volume and selection trends for administrators.
