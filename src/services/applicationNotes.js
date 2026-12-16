@@ -1,0 +1,2 @@
+function validateApplicationNote(value,{maxLength=2000}={}){const text=String(value??'').trim();const errors=[];if(!text)errors.push('NOTE_REQUIRED');if(text.length>maxLength)errors.push('NOTE_TOO_LONG');if(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(text))errors.push('CONTROL_CHARACTERS_NOT_ALLOWED');return {valid:errors.length===0,errors,value:text.slice(0,maxLength)};}
+module.exports={validateApplicationNote};

@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {validateApplicationNote}=require('../src/services/applicationNotes');
+test('trims valid application notes',()=>a.equal(validateApplicationNote('  Interested  ').value,'Interested'));
+test('rejects empty and oversized notes',()=>{a.ok(validateApplicationNote(' ').errors.includes('NOTE_REQUIRED'));a.ok(validateApplicationNote('x'.repeat(20),{maxLength:10}).errors.includes('NOTE_TOO_LONG'));});
