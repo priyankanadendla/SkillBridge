@@ -1,0 +1,3 @@
+const SORTS=new Set(['created_at','deadline','title','company']);
+function parseOpportunityFilters(query={}){return {q:String(query.q||'').trim().slice(0,120),type:['Job','Internship'].includes(query.type)?query.type:null,mode:['Remote','Hybrid','On-site'].includes(query.mode)?query.mode:null,sort:SORTS.has(query.sort)?query.sort:'created_at',direction:String(query.direction).toLowerCase()==='asc'?'ASC':'DESC'};}
+module.exports={parseOpportunityFilters,SORTS};
