@@ -1,0 +1,3 @@
+function diffApplication(before={},after={}){const fields=['status','cover_note','opportunity_id'];return fields.flatMap(field=>{const oldValue=before[field]??null,newValue=after[field]??null;return oldValue===newValue?[]:[{field,oldValue,newValue}];});}
+function buildAuditRecord({entityId,actorId,action,before={},after={},at=new Date().toISOString()}){return {entityType:'application',entityId:Number(entityId),actorId:Number(actorId),action:String(action),changes:diffApplication(before,after),occurredAt:at};}
+module.exports={diffApplication,buildAuditRecord};
