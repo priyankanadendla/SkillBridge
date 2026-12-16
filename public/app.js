@@ -25,7 +25,7 @@ function updateAccount() {
   $('#registerOpen')?.addEventListener('click',()=>authModal('register'));
   $('#logoutBtn')?.addEventListener('click',logout);
   $('#mainNav').innerHTML = currentUser
-    ? `<a href="#" data-view="home" class="active">Explore</a>${currentUser.role==='student'?'<a href="#" data-view="saved">Saved</a><a href="#" data-view="applications">My applications</a>':''}<a href="#" data-view="profile">My profile</a>${currentUser.role==='admin'?'<a href="#" data-view="admin">Admin</a>':''}`
+    ? `<a href="#" data-view="home" class="active">Explore</a>${currentUser.role==='student'?'<a href="#" data-view="career">Career center</a><a href="#" data-view="saved">Saved</a><a href="#" data-view="applications">My applications</a>':''}<a href="#" data-view="profile">My profile</a>${currentUser.role==='admin'?'<a href="#" data-view="admin">Admin</a>':''}`
     : '<a href="#" data-view="home" class="active">Explore</a>';
   bindNav();
 }
@@ -159,7 +159,58 @@ function opportunityForm(){
   <div class="field"><label>Skills</label><input name="skills"></div><div class="form-row"><div class="field"><label>Stipend / salary</label><input name="stipend"></div><div class="field"><label>Deadline</label><input name="deadline" type="date" required></div></div><button class="btn btn-primary wide">Publish opportunity</button></form>`);
   $('#opportunityForm').onsubmit=async e=>{e.preventDefault();try{await request('/opportunities',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(e.target).entries()))});closeModal();toast('Opportunity published.');showAdmin()}catch(err){toast(err.message)}};
 }
-function showView(view){document.querySelectorAll('#mainNav a').forEach(a=>a.classList.toggle('active',a.dataset.view===view));if(view==='home'){$('#app').innerHTML=document.querySelector('#homeTemplate')?.innerHTML||homeMarkup;$('#searchInput').addEventListener('input',filterOpportunities);$('#typeFilter').addEventListener('change',filterOpportunities);renderOpportunities(opportunities)}else if(view==='saved')showSavedOpportunities();else if(view==='applications')showApplications();else if(view==='profile')showProfile();else if(view==='admin')showAdmin()}
+
+async function showCareerCenter(){
+  if(currentUser?.role!=='student'){authModal('login');return}
+  try{
+    const data=await request('/student/career-center');
+    const readiness=data.readiness;
+    const actions=readiness.nextActions.map(item=>'<li><b>'+esc(item.label)+'</b><small>'+esc(item.action)+'</small></li>').join('');
+    const matches=data.matches.map(item=>'<article class="career-match"><div class="career-match-head"><span class="pill">'+esc(item.recommendation.replaceAll('_',' '))+'</span><b>'+item.score+'%</b></div><h3>'+esc(item.title)+'</h3><p>'+esc(item.company)+'</p><small>Matched: '+item.matchedSkills.map(esc).join(', ')+'</small><small>To learn: '+item.missingSkills.map(esc).join(', ')+'</small></article>').join('');
+    const goals=data.goals.map(goal=>'<div class="career-list-row"><div><b>'+esc(goal.title)+'</b><small>'+esc(goal.target_role)+' · '+esc(goal.target_date)+'</small><small>'+goal.taskProgress.completed+'/'+goal.taskProgress.total+' learning tasks completed</small></div><span>'+goal.taskProgress.completionPercent+'%</span></div>').join('');
+    const tasks=data.roadmap.tasks.slice(0,8).map(task=>'<div class="career-list-row"><div><b>'+esc(task.title)+'</b><small>'+esc(task.skill)+' · '+task.estimatedHours+' hours · '+esc(task.category)+'</small></div><button class="text-btn" data-add-career-task="'+esc(task.id)+'">Add task</button></div>').join('');
+    const review=data.resumeReview;
+    dashboard('Career readiness center','Your next steps for becoming placement-ready.',
+      '<div class="career-score-panel"><div><span class="eyebrow">READINESS SCORE</span><strong>'+readiness.score+'%</strong><p>'+esc(readiness.level.replaceAll('_',' '))+'</p></div><div class="career-score-track"><span style="width:'+readiness.score+'%"></span></div></div>'+
+      '<div class="career-grid-two"><section class="panel"><h2>Recommended next actions</h2><ul class="career-action-list">'+(actions||'<li>All readiness checks are complete.</li>')+'</ul></section>'+
+      '<section class="panel"><h2>Resume checklist</h2><strong>'+review.score+'%</strong><p class="subtle">'+review.recommendations.slice(0,3).map(esc).join(' ')+'</p><small>'+esc(review.disclaimer)+'</small></section></div>'+
+      '<section class="panel"><h2>Best-fit opportunities</h2><div class="career-match-grid">'+(matches||'<p class="subtle">No active opportunities available to match.</p>')+'</div></section>'+
+      '<section class="panel"><h2>Career goals</h2><form id="careerGoalForm" class="career-form"><input name="title" maxlength="100" required placeholder="Goal title"><input name="targetRole" maxlength="100" required placeholder="Target role"><input name="targetDate" type="date" required><button class="btn btn-primary">Add goal</button></form><div>'+(goals||'<p class="subtle">Add a goal to start tracking your career plan.</p>')+'</div></section>'+
+      '<section class="panel"><h2>Suggested learning roadmap</h2><p class="subtle">'+data.roadmap.totalTasks+' tasks · '+data.roadmap.totalEstimatedHours+' hours · about '+data.roadmap.estimatedWeeks+' weeks</p>'+(tasks||'<p class="subtle">No skill gaps were found in the current opportunities.</p>')+'</section>'+
+      '<section class="panel"><h2>Interview practice</h2><p class="subtle">'+data.practiceSummary.sessions+' sessions · average '+data.practiceSummary.averageScore+'/5</p><form id="careerPracticeForm" class="career-form"><input name="role" required placeholder="Role practiced"><select name="topic"><option value="general">General</option><option value="technical">Technical</option><option value="behavioral">Behavioral</option></select><input name="durationMinutes" type="number" min="1" max="240" value="30" required><input name="clarity" type="number" min="1" max="5" value="3" required aria-label="Clarity score"><input name="relevance" type="number" min="1" max="5" value="3" required aria-label="Relevance score"><input name="structure" type="number" min="1" max="5" value="3" required aria-label="Structure score"><input name="confidence" type="number" min="1" max="5" value="3" required aria-label="Confidence score"><button class="btn btn-primary">Save practice</button></form></section>');
+    $('#careerGoalForm').onsubmit=async event=>{
+      event.preventDefault();
+      try{
+        await request('/student/career-goals',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(event.target).entries()))});
+        toast('Career goal saved.');
+        showCareerCenter();
+      }catch(error){toast(error.message)}
+    };
+    $('#careerPracticeForm').onsubmit=async event=>{
+      event.preventDefault();
+      try{
+        const body=Object.fromEntries(new FormData(event.target).entries());
+        ['durationMinutes','clarity','relevance','structure','confidence'].forEach(key=>body[key]=Number(body[key]));
+        await request('/student/interview-practice',{method:'POST',body:JSON.stringify(body)});
+        toast('Interview practice saved.');
+        showCareerCenter();
+      }catch(error){toast(error.message)}
+    };
+    document.querySelectorAll('[data-add-career-task]').forEach(button=>{
+      button.onclick=async()=>{
+        const task=data.roadmap.tasks.find(item=>item.id===button.dataset.addCareerTask);
+        if(!task)return;
+        try{
+          await request('/student/learning-tasks',{method:'POST',body:JSON.stringify({title:task.title,category:task.category,estimatedHours:task.estimatedHours})});
+          toast('Learning task added.');
+          showCareerCenter();
+        }catch(error){toast(error.message)}
+      };
+    });
+  }catch(error){toast(error.message)}
+}
+
+function showView(view){document.querySelectorAll('#mainNav a').forEach(a=>a.classList.toggle('active',a.dataset.view===view));if(view==='home'){$('#app').innerHTML=document.querySelector('#homeTemplate')?.innerHTML||homeMarkup;$('#searchInput').addEventListener('input',filterOpportunities);$('#typeFilter').addEventListener('change',filterOpportunities);renderOpportunities(opportunities)}else if(view==='career')showCareerCenter();else if(view==='saved')showSavedOpportunities();else if(view==='applications')showApplications();else if(view==='profile')showProfile();else if(view==='admin')showAdmin()}
 const homeMarkup = `<section class="hero"><div class="hero-copy"><span class="eyebrow"><span class="dot"></span> YOUR NEXT CHAPTER STARTS HERE</span><h1>Build your future.<br><span>One opportunity</span> at a time.</h1><p>Discover internships and early-career roles, showcase your skills, and keep every application moving forward.</p><a href="#opportunities" class="btn btn-primary hero-btn">Explore opportunities <span>↗</span></a><div class="trust-row"><div class="avatars"><i>P</i><i>A</i><i>R</i><i>+</i></div><span>Made for students ready to grow</span></div></div><div class="hero-art"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="float-card card-top"><span class="mini-icon">✦</span><div><b>New opportunity</b><small>Frontend Intern · Remote</small></div><span class="new-tag">NEW</span></div><div class="profile-visual"><div class="profile-head"></div><div class="profile-body"></div><div class="spark spark-one">✦</div><div class="spark spark-two">✧</div></div><div class="float-card card-bottom"><span class="check-icon">✓</span><div><b>Application sent</b><small>Your next step is closer</small></div></div></div></section><section class="stats"><div><b id="statTotal">—</b><span>Open opportunities</span></div><div><b>01</b><span>One place to get started</span></div><div><b>24/7</b><span>Your career dashboard</span></div></section><section class="section" id="opportunities"><div class="section-heading"><div><span class="eyebrow">FIND YOUR FIT</span><h2>Explore opportunities</h2><p>Roles that help turn what you know into what you can do.</p></div><div class="filters"><input id="searchInput" type="search" placeholder="Search role, company, skill…"><select id="typeFilter"><option value="">All opportunities</option><option>Job</option><option>Internship</option></select></div></div><div id="opportunityGrid" class="opportunity-grid"></div></section><footer><a class="brand" href="#"><span class="brand-mark">S</span> skillbridge</a><span>Find your path. Make your move.</span><span>© 2026 SkillBridge</span></footer>`;
 async function init(){
   try{const health=await fetch(API+'/health');if(!health.ok)throw new Error();}catch{$('#opportunityGrid').innerHTML='<div class="empty">Backend is not running. Start the server with <b>npm start</b>.</div>';return}
