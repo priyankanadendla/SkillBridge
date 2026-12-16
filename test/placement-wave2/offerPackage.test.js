@@ -1,0 +1,1 @@
+const {test}=require('node:test'),a=require('node:assert/strict'),{summarize}=require('../src/services/placement-wave2/offerPackage');test('totals compensation',()=>a.equal(summarize({base:600000,bonus:50000}).total,650000));test('normalizes currency',()=>a.equal(summarize({currency:'inr'}).currency,'INR'));test('rejects negative amount',()=>a.throws(()=>summarize({base:-1})));
