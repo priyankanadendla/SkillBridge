@@ -42,6 +42,15 @@ CREATE TABLE IF NOT EXISTS saved_opportunities (
   UNIQUE(user_id, opportunity_id)
 );
 CREATE INDEX IF NOT EXISTS idx_saved_opportunities_user ON saved_opportunities(user_id, saved_at DESC);
+CREATE TABLE IF NOT EXISTS application_status_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  application_id INTEGER NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+  previous_status TEXT,
+  new_status TEXT NOT NULL,
+  changed_by INTEGER REFERENCES users(id),
+  changed_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_application_history_application ON application_status_history(application_id, changed_at DESC);
 CREATE TABLE IF NOT EXISTS applications (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
