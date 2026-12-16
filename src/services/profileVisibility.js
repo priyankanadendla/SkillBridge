@@ -1,0 +1,3 @@
+function canViewStudentProfile(viewer,profile){if(!viewer||!profile)return false;if(Number(viewer.id)===Number(profile.id))return true;if(String(viewer.role).toLowerCase()==='admin')return true;return profile.is_public===1||profile.is_public===true;}
+function visibleProfileFields(profile){const allowed=['id','name','department','graduation_year','skills','bio','resume_url'];return Object.fromEntries(allowed.filter(k=>profile&&Object.hasOwn(profile,k)).map(k=>[k,profile[k]]));}
+module.exports={canViewStudentProfile,visibleProfileFields};
