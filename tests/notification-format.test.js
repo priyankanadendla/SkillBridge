@@ -1,0 +1,3 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {formatStatusNotification}=require('../src/services/notificationFormat');
+test('formats status notification with position',()=>{const r=formatStatusNotification({status:'Selected',opportunityTitle:'Java Developer'});a.match(r.message,/Java Developer/);a.equal(r.category,'application');});
+test('returns null for unsupported status',()=>a.equal(formatStatusNotification({status:'Unknown'}),null));
