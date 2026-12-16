@@ -148,3 +148,10 @@ The career-center aggregate also returns role-specific skill gaps, portfolio hea
 - \`POST /api/admin/drive-capacity-plan\` allocates ranked candidates to available seats.
 - \`POST /api/admin/mentor-allocation\` distributes students across mentors while respecting capacity.
 The career center includes a progression stage and evidence gaps alongside its readiness score.
+
+
+## Additional placement decision support
+- \`POST /api/student/offer-decision\` evaluates offer details against student preferences.
+- \`GET /api/admin/analytics/company-performance\` summarizes company application outcomes.
+- \`GET /api/admin/analytics/cohort-summary\` summarizes student cohort readiness indicators.
+The career center also returns prioritized recommendations and a sanitized resume summary.

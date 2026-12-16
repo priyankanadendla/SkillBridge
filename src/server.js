@@ -378,6 +378,27 @@ app.post('/api/admin/mentor-allocation',auth,adminOnly,(req,res)=>{
  }catch(error){res.status(400).json({error:error.message});}
 });
 
+
+// Additional student and administrator decision-support endpoints.
+app.post('/api/student/offer-decision',auth,requireStudent,(req,res)=>{
+ try{
+  const {evaluateOfferDecision,validateDecision}=require('./services/offerAcceptance');
+  const evaluation=evaluateOfferDecision(req.body.offer||{},req.body.preferences||{});
+  const selected=req.body.decision?validateDecision(req.body.decision):evaluation.suggestedDecision;
+  res.json({...evaluation,selectedDecision:selected});
+ }catch(error){res.status(400).json({error:error.message});}
+});
+app.get('/api/admin/analytics/company-performance',auth,adminOnly,(req,res)=>{
+ const {summarizeCompanyApplications}=require('./services/companyMetrics');
+ const rows=db.prepare('SELECT o.company,a.status FROM applications a LEFT JOIN opportunities o ON o.id=a.opportunity_id').all();
+ res.json(summarizeCompanyApplications(rows));
+});
+app.get('/api/admin/analytics/cohort-summary',auth,adminOnly,(req,res)=>{
+ const {summarizeCohort}=require('./services/cohortAnalytics');
+ const rows=db.prepare('SELECT id,department,graduation_year,cgpa,skills,resume_url FROM users WHERE role=?').all('student');
+ res.json(summarizeCohort(rows));
+});
+
 app.get('/api/admin/analytics', auth, adminOnly, (req, res) => {
   const { calculatePlacementStatistics } = require('./services/placementStatistics');
   const records = db.prepare(`SELECT a.id, a.user_id, a.opportunity_id, a.status, a.applied_at,
