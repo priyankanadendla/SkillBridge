@@ -164,11 +164,13 @@ async function showCareerCenter(){
   if(currentUser?.role!=='student'){authModal('login');return}
   try{
     const data=await request('/student/career-center');
+    const savedTasks=await request('/student/learning-tasks');
     const readiness=data.readiness;
     const actions=readiness.nextActions.map(item=>'<li><b>'+esc(item.label)+'</b><small>'+esc(item.action)+'</small></li>').join('');
     const matches=data.matches.map(item=>'<article class="career-match"><div class="career-match-head"><span class="pill">'+esc(item.recommendation.replaceAll('_',' '))+'</span><b>'+item.score+'%</b></div><h3>'+esc(item.title)+'</h3><p>'+esc(item.company)+'</p><small>Matched: '+item.matchedSkills.map(esc).join(', ')+'</small><small>To learn: '+item.missingSkills.map(esc).join(', ')+'</small></article>').join('');
     const goals=data.goals.map(goal=>'<div class="career-list-row"><div><b>'+esc(goal.title)+'</b><small>'+esc(goal.target_role)+' · '+esc(goal.target_date)+'</small><small>'+goal.taskProgress.completed+'/'+goal.taskProgress.total+' learning tasks completed</small></div><span>'+goal.taskProgress.completionPercent+'%</span></div>').join('');
-    const tasks=data.roadmap.tasks.slice(0,8).map(task=>'<div class="career-list-row"><div><b>'+esc(task.title)+'</b><small>'+esc(task.skill)+' · '+task.estimatedHours+' hours · '+esc(task.category)+'</small></div><button class="text-btn" data-add-career-task="'+esc(task.id)+'">Add task</button></div>').join('');
+    const tasks=data.roadmap.tasks.slice(0,8).map(task=>{const added=savedTasks.some(saved=>saved.title===task.title);return '<div class="career-list-row"><div><b>'+esc(task.title)+'</b><small>'+esc(task.skill)+' · '+task.estimatedHours+' hours · '+esc(task.category)+'</small></div>'+(added?'<span class="subtle">Added ✓</span>':'<button class="text-btn" data-add-career-task="'+esc(task.id)+'">Add task</button>')+'</div>'}).join('');
+    const savedTaskRows=savedTasks.map(task=>'<div class="career-list-row"><div><b>'+esc(task.title)+'</b><small>'+esc(task.category)+' · '+Number(task.estimated_hours||0)+' hours'+(task.due_date?' · Due '+esc(task.due_date):'')+'</small></div><select data-learning-task-status="'+task.id+'" aria-label="Update task status"><option value="not_started" '+(task.status==='not_started'?'selected':'')+'>Not started</option><option value="in_progress" '+(task.status==='in_progress'?'selected':'')+'>In progress</option><option value="completed" '+(task.status==='completed'?'selected':'')+'>Completed</option></select></div>').join('');
     const review=data.resumeReview;
     dashboard('Career readiness center','Your next steps for becoming placement-ready.',
       '<div class="career-score-panel"><div><span class="eyebrow">READINESS SCORE</span><strong>'+readiness.score+'%</strong><p>'+esc(readiness.level.replaceAll('_',' '))+'</p></div><div class="career-score-track"><span style="width:'+readiness.score+'%"></span></div></div>'+
@@ -177,6 +179,7 @@ async function showCareerCenter(){
       '<section class="panel"><h2>Best-fit opportunities</h2><div class="career-match-grid">'+(matches||'<p class="subtle">No active opportunities available to match.</p>')+'</div></section>'+
       '<section class="panel"><h2>Career goals</h2><form id="careerGoalForm" class="career-form"><input name="title" maxlength="100" required placeholder="Goal title"><input name="targetRole" maxlength="100" required placeholder="Target role"><input name="targetDate" type="date" required><button class="btn btn-primary">Add goal</button></form><div>'+(goals||'<p class="subtle">Add a goal to start tracking your career plan.</p>')+'</div></section>'+
       '<section class="panel"><h2>Suggested learning roadmap</h2><p class="subtle">'+data.roadmap.totalTasks+' tasks · '+data.roadmap.totalEstimatedHours+' hours · about '+data.roadmap.estimatedWeeks+' weeks</p>'+(tasks||'<p class="subtle">No skill gaps were found in the current opportunities.</p>')+'</section>'+
+      '<section class="panel"><h2>My learning tasks</h2><p class="subtle">'+savedTasks.length+' saved tasks · update each task as you make progress.</p>'+(savedTaskRows||'<p class="subtle">No tasks added yet. Add one from the suggested roadmap above.</p>')+'</section>'+
       '<section class="panel"><h2>Interview practice</h2><p class="subtle">'+data.practiceSummary.sessions+' sessions · average '+data.practiceSummary.averageScore+'/5</p><form id="careerPracticeForm" class="career-form"><input name="role" required placeholder="Role practiced"><select name="topic"><option value="general">General</option><option value="technical">Technical</option><option value="behavioral">Behavioral</option></select><input name="durationMinutes" type="number" min="1" max="240" value="30" required><input name="clarity" type="number" min="1" max="5" value="3" required aria-label="Clarity score"><input name="relevance" type="number" min="1" max="5" value="3" required aria-label="Relevance score"><input name="structure" type="number" min="1" max="5" value="3" required aria-label="Structure score"><input name="confidence" type="number" min="1" max="5" value="3" required aria-label="Confidence score"><button class="btn btn-primary">Save practice</button></form></section>');
     $('#careerGoalForm').onsubmit=async event=>{
       event.preventDefault();
@@ -203,6 +206,15 @@ async function showCareerCenter(){
         try{
           await request('/student/learning-tasks',{method:'POST',body:JSON.stringify({title:task.title,category:task.category,estimatedHours:task.estimatedHours})});
           toast('Learning task added.');
+          showCareerCenter();
+        }catch(error){toast(error.message)}
+      };
+    });
+    document.querySelectorAll('[data-learning-task-status]').forEach(select=>{
+      select.onchange=async()=>{
+        try{
+          await request('/student/learning-tasks/'+select.dataset.learningTaskStatus,{method:'PATCH',body:JSON.stringify({status:select.value})});
+          toast('Learning task status updated.');
           showCareerCenter();
         }catch(error){toast(error.message)}
       };
