@@ -54,7 +54,6 @@ CREATE TABLE IF NOT EXISTS application_status_history (
 );
 CREATE INDEX IF NOT EXISTS idx_application_status_history_application
   ON application_status_history(application_id, changed_at, id);
-`);
 
 CREATE TABLE IF NOT EXISTS saved_opportunities (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -76,5 +75,7 @@ CREATE INDEX IF NOT EXISTS idx_interview_practice_user_date ON interview_practic
 CREATE TABLE IF NOT EXISTS student_projects (id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,title TEXT NOT NULL,description TEXT NOT NULL,technologies TEXT NOT NULL DEFAULT '[]',repository_url TEXT NOT NULL DEFAULT '',demo_url TEXT NOT NULL DEFAULT '',start_date TEXT,end_date TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE INDEX IF NOT EXISTS idx_student_projects_user ON student_projects(user_id,created_at DESC);
 CREATE TABLE IF NOT EXISTS student_resume_profiles (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,summary TEXT NOT NULL DEFAULT '',education TEXT NOT NULL DEFAULT '',experience TEXT NOT NULL DEFAULT '',skills TEXT NOT NULL DEFAULT '[]',links TEXT NOT NULL DEFAULT '[]',updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+
+`);
 
 module.exports = db;
