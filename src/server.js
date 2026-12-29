@@ -324,7 +324,7 @@ app.get('/api/admin/analytics/funnel',auth,adminOnly,(req,res)=>{
 app.get('/api/student/progress-report',auth,requireStudent,(req,res)=>{
  const {buildStudentProgressReport}=require('./services/studentProgressReport');
  const profile=db.prepare('SELECT id,name,email,department,graduation_year,skills FROM users WHERE id=?').get(req.user.id);
- const applications=db.prepare('SELECT status,created_at FROM applications WHERE user_id=?').all(req.user.id);
+ const applications=db.prepare('SELECT status,applied_at FROM applications WHERE user_id=?').all(req.user.id);
  const goals=db.prepare('SELECT id,status FROM career_goals WHERE user_id=?').all(req.user.id);
  const tasks=db.prepare('SELECT goal_id,status,estimated_hours FROM learning_tasks WHERE user_id=?').all(req.user.id);
  const sessions=db.prepare('SELECT score FROM interview_practice_sessions WHERE user_id=? ORDER BY practiced_at DESC LIMIT 50').all(req.user.id);
