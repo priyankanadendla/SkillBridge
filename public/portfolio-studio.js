@@ -40,14 +40,19 @@
     const app=$('#app');if(!app)return;
     app.innerHTML='<section class="studio-page"><div class="studio-head"><div><span class="eyebrow">YOUR CAREER COMMAND CENTER</span><h1>Portfolio Studio</h1><p>Turn your learning, projects and experience into a placement-ready profile.</p></div><button class="btn btn-primary" id="downloadResume">Export resume profile</button></div><div class="studio-loading">Loading your private workspace...</div></section>';
     try{
-      const [projects,resume,health,progress,user]=await Promise.all([
-        api('/student/portfolio'),api('/student/resume-profile'),api('/student/portfolio/health'),api('/student/progress-report'),api('/profile')
+      const [projects,resume,user]=await Promise.all([
+        api('/student/portfolio'),api('/student/resume-profile'),api('/profile')
       ]);
+      const [healthResult,progressResult]=await Promise.allSettled([
+        api('/student/portfolio/health'),api('/student/progress-report')
+      ]);
+      const health=healthResult.status==='fulfilled'?healthResult.value:{};
+      const progress=progressResult.status==='fulfilled'?progressResult.value:{};
       const readiness=scoreResume(resume);
-      const projectScore=Number(health.score??health.completeness??0);
-      const applications=progress.applicationSummary||progress.applications||{};
-      const completedTasks=progress.learningSummary?.completed??progress.completedTasks??0;
-      const totalTasks=progress.learningSummary?.total??progress.totalTasks??0;
+      const projectScore=Number(health.averageScore??health.score??health.completeness??0);
+      const applications=progress.applications||progress.applicationSummary||{};
+      const completedTasks=progress.learning?.completed??progress.learningSummary?.completed??progress.completedTasks??0;
+      const totalTasks=progress.learning?.total??progress.learningSummary?.total??progress.totalTasks??0;
       app.innerHTML='<section class="studio-page">'+
         '<div class="studio-head"><div><span class="eyebrow">YOUR CAREER COMMAND CENTER</span><h1>Portfolio Studio</h1><p>Turn your learning, projects and experience into a placement-ready profile.</p></div><button class="btn btn-primary" id="downloadResume">Export resume profile</button></div>'+
         '<div class="studio-metrics"><article><span>Resume checklist</span><strong>'+readiness.score+'%</strong><small>Profile completeness estimate</small><div class="studio-track"><i style="width:'+readiness.score+'%"></i></div></article><article><span>Portfolio projects</span><strong>'+projects.length+'</strong><small>Projects saved to your profile</small></article><article><span>Project health</span><strong>'+esc(projectScore)+'%</strong><small>Completeness assessment</small></article><article><span>Learning progress</span><strong>'+esc(completedTasks)+' / '+esc(totalTasks)+'</strong><small>Tasks completed</small></article></div>'+
@@ -68,8 +73,15 @@
         try{await api('/student/portfolio/projects/'+b.dataset.deleteProject,{method:'DELETE'});toast('Project removed.');render()}catch(err){toast(err.message)}
       });
     }catch(error){
-      app.innerHTML='<section class="studio-page"><div class="studio-head"><div><span class="eyebrow">YOUR CAREER COMMAND CENTER</span><h1>Portfolio Studio</h1></div></div><div class="studio-error">'+esc(error.message)+'<p>Sign in with a student account to open your private Portfolio Studio.</p><button class="btn btn-primary" id="studioLogin">Log in</button></div></section>';
-      $('#studioLogin')?.addEventListener('click',()=>document.querySelector('#loginOpen')?.click());
+      const needsAccount=/log in|student account|token|unauthorized/i.test(error.message);
+      app.innerHTML='<section class="studio-page"><div class="studio-head"><div><span class="eyebrow">YOUR CAREER COMMAND CENTER</span><h1>Portfolio Studio</h1></div></div><div class="studio-error">'+esc(error.message)+'<p>'+(needsAccount?'Your session may have expired, or this account is not a student account. Log in with a student account to continue.':'The portfolio workspace could not load. Your saved data has not been deleted; refresh after checking the server.')+'</p><button class="btn btn-primary" id="studioLogin">'+(needsAccount?'Switch account / log in':'Return to Explore')+'</button></div></section>';
+      $('#studioLogin')?.addEventListener('click',()=>{
+        const login=document.querySelector('#loginOpen');
+        if(login){login.click();return;}
+        const logout=document.querySelector('#logoutBtn');
+        if(logout){logout.click();setTimeout(()=>document.querySelector('#loginOpen')?.click(),0);return;}
+        window.showView?.('home');
+      });
     }
   }
   function projectDialog(){
